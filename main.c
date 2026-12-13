@@ -1,11 +1,9 @@
-/*
- * Bonifex D - Homebrew NES Puzzle Game
- * Target: NES (NROM / Mapper 0) via 8bitworkshop (cc65 + neslib)
- */
 
+//#link "chr_generic.s"
 #include "neslib.h"
 #include <stdint.h>
 #include <stdlib.h>
+
 
 // Link default 8bitworkshop NES CHR tileset (contains ASCII + basic shapes)
 //#resource "nesbanked.chr"
@@ -31,9 +29,9 @@
 
 // Tile IDs from default nesbanked.chr (update once custom tiles are drawn)
 #define TILE_EMPTY   0x00
-#define TILE_WALL    0x01
-#define TILE_VIRUS   0x02
-#define TILE_PILL    0x04
+#define TILE_WALL    0x23  // '#' character in chr_generic.s
+#define TILE_VIRUS   0x40  // '@' character
+#define TILE_PILL    0x4F  // 'O' character
 
 // Game state
 uint8_t board[BOARD_W * BOARD_H];
