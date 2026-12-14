@@ -40,9 +40,36 @@ uint8_t game_state;
 uint8_t frame_cnt;
 uint8_t state_timer;
 uint8_t board[BOARD_W * BOARD_H];
+uint8_t attr_shadow[64];
+uint8_t vram_buf[32];
+uint8_t vram_idx;
 
 // VRAM update buffer for flashing "PRESS START" text during VBlank
-uint8_t vram_buf[16];
+void vram_buf_reset(void) {
+  vram_idx = 0;
+  vram_buf[0] = NT_UPD_EOF;
+}
+
+void vram_buf_put(uint16_t addr, uint8_t val) {
+  if (vram_idx + 4 >= sizeof(vram_buf)) return;
+  vram_buf[vram_idx++] = MSB(addr);
+  vram_buf[vram_idx++] = LSB(addr);
+  vram_buf[vram_idx++] = val;
+  vram_buf[vram_idx]   = NT_UPD_EOF;
+}
+
+void queue_cell_vram(uint8_t gx, uint8_t gy) {
+  uint8_t cell = board[gy * BOARD_W + gx];
+  uint8_t ntx = BOARD_ORIGIN_X + gx;
+  uint8_t nty = BOARD_ORIGIN_Y + gy;
+  uint8_t attr_i = ((nty >> 2) << 3) + (ntx >> 2);
+  uint8_t shift  = ((nty & 2) << 1) + (ntx & 2);
+  uint8_t tile   = (cell == CELL_EMPTY) ? TILE_EMPTY : TILE_PILL;
+
+  attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | ((cell & 0x03) << shift);
+  vram_buf_put(NTADR_A(ntx, nty), tile);
+  vram_buf_put(0x23C0 + attr_i, attr_shadow[attr_i]);
+}
 
 // 32-step sine table (radius ~48 pixels, signed offsets) for orbiting candles
 const int8_t sin_tbl[32] = {
@@ -168,19 +195,19 @@ void init_credits_screen(void) {
   vram_fill(TILE_EMPTY, 960);
 
   // Centered credit lines (update text & string lengths to match your credits!)
-  vram_adr(NTADR_A(4, 8));
+  vram_adr(NTADR_A(3, 5));
   vram_write("DEDICATED TO SPIKE S.", 21);
 
-  vram_adr(NTADR_A(6, 10));
+  vram_adr(NTADR_A(4, 7));
   vram_write("IN DECEMBER 2026,", 18);
 
-  vram_adr(NTADR_A(4, 12));
+  vram_adr(NTADR_A(3, 9));
   vram_write("OF WHOM, I CAN SAY,", 18);
 
-  vram_adr(NTADR_A(6, 14));
+  vram_adr(NTADR_A(4, 11));
   vram_write("(folgers voice)", 16);
 
-  vram_adr(NTADR_A(2, 16));
+  vram_adr(NTADR_A(2, 13));
   vram_write("YOU'RE MY PRESENT THIS YEAR", 28);
 
   state_timer = 720; // Auto-advance after 12 seconds (180 frames at 60Hz)
@@ -243,9 +270,6 @@ void init_game_screen(void) {
   vram_adr(NTADR_A(0, 0));
   vram_fill(TILE_EMPTY, 960);
 
-  vram_adr(NTADR_A(11, 3));
-  vram_write("BONIFEX D", 9);
-
   for (y = 0; y < BOARD_H; ++y) {
     vram_adr(NTADR_A(BOARD_ORIGIN_X - 1, BOARD_ORIGIN_Y + y));
     vram_put(TILE_WALL);
@@ -256,7 +280,11 @@ void init_game_screen(void) {
   for (x = 0; x < BOARD_W + 2; ++x) {
     vram_put(TILE_WALL);
   }
-
+  //
+  for (i = 0; i < 64; ++i) attr_shadow[i] = 0x00;
+  vram_buf_reset();
+  set_vram_update(vram_buf);
+  //
   ppu_on_all();
   spawn_capsule();
 }
@@ -287,11 +315,15 @@ void lock_capsule(void) {
   if ((int8_t)cap.y + dy >= 0) {
     board[(cap.y + dy) * BOARD_W + (cap.x + dx)] = TYPE_SINGLE | cap.color2;
   }
-
+    queue_cell_vram(cap.x, cap.y);
+  if ((int8_t)cap.y + dy >= 0) {
+    queue_cell_vram(cap.x + dx, cap.y + dy);
+  }
   spawn_capsule();
 }
 
 void update_game_screen(void) {
+  vram_buf_reset();
   if ((pad_trig & PAD_LEFT) && can_place_capsule(cap.x - 1, cap.y, cap.rot)) {
     cap.x--;
   }
