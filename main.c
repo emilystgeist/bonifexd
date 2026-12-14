@@ -26,11 +26,11 @@
 #define TILE_BRICK_A 0x23
 #define TILE_BRICK_B 0x3D
 #define TILE_WALL    0x23
-#define TILE_PILL    0x4F
+#define TILE_PILL    0x08
 #define TILE_VIRUS   0x40
-#define TILE_CANDLE  0x49
-#define TILE_FLAME_A 0x2A
-#define TILE_FLAME_B 0x5E
+#define TILE_CANDLE  0x0B
+#define TILE_FLAME_A 0x0C
+#define TILE_FLAME_B 0x0D
 
 uint8_t game_state, frame_cnt, state_timer;
 uint8_t pad_curr, pad_prev, pad_trig;
@@ -310,6 +310,7 @@ void update_game_screen(void) {
 void main(void) {
   pal_all(palette);
   pal_bright(4);
+  bank_spr(1);
   init_title_screen();
 
   while (1) {
