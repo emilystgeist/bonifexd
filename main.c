@@ -105,6 +105,9 @@ void init_title_screen(void) {
   vram_adr(NTADR_A(11, 11));
   vram_write("BONIFEX D", 9);
 
+  vram_adr(NTADR_A(6, 27));
+  vram_write("bemily/skeeter pond", 19);
+
   vram_buf[0] = MSB(NTADR_A(10, 18)) | NT_UPD_HORZ;
   vram_buf[1] = LSB(NTADR_A(10, 18));
   vram_buf[2] = 11;
