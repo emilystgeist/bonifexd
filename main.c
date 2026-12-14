@@ -10,8 +10,9 @@
 //#link "chr_generic.s"
 
 // Game states
-#define STATE_TITLE 0
-#define STATE_GAME  1
+#define STATE_TITLE   0
+#define STATE_CREDITS 1
+#define STATE_GAME    2
 
 // Board dimensions (Standard Dr. Mario bottle: 8 wide x 16 tall)
 #define BOARD_W 8
@@ -37,6 +38,7 @@
 // Game state variables
 uint8_t game_state;
 uint8_t frame_cnt;
+uint8_t state_timer;
 uint8_t board[BOARD_W * BOARD_H];
 
 // VRAM update buffer for flashing "PRESS START" text during VBlank
@@ -135,23 +137,58 @@ void update_title_screen(void) {
   flame_tile = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
 
   for (i = 0; i < 4; ++i) {
-    // Space the 4 candles 90 degrees (8 steps) apart, advancing slowly every 4 frames
     idx_y = ((frame_cnt >> 2) + (i * 8)) & 31;
-    idx_x = (idx_y + 8) & 31; // Cosine is sine + 90 degrees
+    idx_x = (idx_y + 8) & 31;
 
-    // Stretch horizontal radius slightly (sin * 1.5) for a wide elliptical orbit
     cx = 124 + sin_tbl[idx_x] + (sin_tbl[idx_x] >> 1);
     cy = 112 + sin_tbl[idx_y];
 
-    // Blue flame sprite (Palette 3) directly above candle body (Palette 0)
     sprid = oam_spr(cx, cy - 8, flame_tile, 3, sprid);
     sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
   }
 
-  // Start game when Start button is pressed
+  // Advance to Credits screen when Start button is pressed
   if (pad_trig & PAD_START) {
-    set_vram_update(NULL); // Disable title VRAM updater
-    srand(frame_cnt);      // Seed RNG with frame count at button press!
+    set_vram_update(NULL);
+    srand(frame_cnt);
+    game_state = STATE_CREDITS;
+  }
+}
+
+// ============================================================================
+// CREDITS SCREEN LOGIC
+// ============================================================================
+
+void init_credits_screen(void) {
+  ppu_off();
+  oam_clear();
+
+  // Clear entire nametable to black
+  vram_adr(NTADR_A(0, 0));
+  vram_fill(TILE_EMPTY, 960);
+
+  // Centered credit lines (update text & string lengths to match your credits!)
+  vram_adr(NTADR_A(11, 10));
+  vram_write("BONIFEX D", 9);
+
+  vram_adr(NTADR_A(9, 13));
+  vram_write("CREATED BY", 10);
+
+  vram_adr(NTADR_A(10, 15));
+  vram_write("EMILY 2026", 10);
+
+  state_timer = 180; // Auto-advance after 3 seconds (180 frames at 60Hz)
+  game_state = STATE_CREDITS;
+  ppu_on_all();
+}
+
+void update_credits_screen(void) {
+  if (state_timer > 0) {
+    state_timer--;
+  }
+
+  // Advance to gameplay when timer runs out or Start/A is pressed
+  if (state_timer == 0 || (pad_trig & (PAD_START | PAD_A))) {
     game_state = STATE_GAME;
   }
 }
@@ -308,6 +345,11 @@ void main(void) {
 
     if (game_state == STATE_TITLE) {
       update_title_screen();
+      if (game_state == STATE_CREDITS) {
+        init_credits_screen();
+      }
+    } else if (game_state == STATE_CREDITS) {
+      update_credits_screen();
       if (game_state == STATE_GAME) {
         init_game_screen();
       }
