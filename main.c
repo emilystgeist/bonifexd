@@ -171,19 +171,31 @@ void update_title_screen(void) {
     game_state = STATE_CREDITS;
   }
 }
-
 void init_credits_screen(void) {
   ppu_off();
   oam_clear();
+
+  // Clear entire nametable to black
   vram_adr(NTADR_A(0, 0));
   vram_fill(TILE_EMPTY, 960);
-  vram_adr(NTADR_A(11, 10));
-  vram_write("BONIFEX D", 9);
-  vram_adr(NTADR_A(9, 13));
-  vram_write("CREATED BY", 10);
-  vram_adr(NTADR_A(10, 15));
-  vram_write("EMILY 2026", 10);
-  state_timer = 180;
+
+  // Centered credit lines (update text & string lengths to match your credits!)
+  vram_adr(NTADR_A(3, 5));
+  vram_write("DEDICATED TO SPIKE S.", 21);
+
+  vram_adr(NTADR_A(4, 7));
+  vram_write("IN DECEMBER 2026,", 18);
+
+  vram_adr(NTADR_A(3, 9));
+  vram_write("OF WHOM, I CAN SAY,", 18);
+
+  vram_adr(NTADR_A(4, 11));
+  vram_write("(folgers voice)", 16);
+
+  vram_adr(NTADR_A(2, 13));
+  vram_write("YOU'RE MY PRESENT THIS YEAR", 28);
+
+  state_timer = 720; // Auto-advance after 12 seconds (180 frames at 60Hz)
   game_state = STATE_CREDITS;
   ppu_on_all();
 }
