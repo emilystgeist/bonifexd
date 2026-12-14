@@ -168,16 +168,22 @@ void init_credits_screen(void) {
   vram_fill(TILE_EMPTY, 960);
 
   // Centered credit lines (update text & string lengths to match your credits!)
-  vram_adr(NTADR_A(11, 10));
-  vram_write("BONIFEX D", 9);
+  vram_adr(NTADR_A(4, 8));
+  vram_write("DEDICATED TO SPIKE S.", 21);
 
-  vram_adr(NTADR_A(9, 13));
-  vram_write("CREATED BY", 10);
+  vram_adr(NTADR_A(6, 10));
+  vram_write("IN DECEMBER 2026,", 18);
 
-  vram_adr(NTADR_A(10, 15));
-  vram_write("EMILY 2026", 10);
+  vram_adr(NTADR_A(4, 12));
+  vram_write("OF WHOM, I CAN SAY,", 18);
 
-  state_timer = 180; // Auto-advance after 3 seconds (180 frames at 60Hz)
+  vram_adr(NTADR_A(6, 14));
+  vram_write("(folgers voice)", 16);
+
+  vram_adr(NTADR_A(2, 16));
+  vram_write("YOU'RE MY PRESENT THIS YEAR", 28);
+
+  state_timer = 720; // Auto-advance after 12 seconds (180 frames at 60Hz)
   game_state = STATE_CREDITS;
   ppu_on_all();
 }
