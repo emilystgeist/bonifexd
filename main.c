@@ -236,10 +236,10 @@ void update_title_screen(void) {
   oam_clear();
   flame_tile = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
   for (i = 0; i < 6; ++i) {
-    idx_y = ((frame_cnt >> 2) + (i * 5)) & 31;
+    idx_y = ((frame_cnt >> 3) + (i * 5)) & 31;
     idx_x = (idx_y + 8) & 31;
     cx = 124 + (sin_tbl[idx_x] << 1);
-    cy = 112 + sin_tbl[idx_y];
+    cy = 105+ sin_tbl[idx_y];
     sprid = oam_spr(cx, cy - 8, flame_tile, 3, sprid);
     sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
   }
