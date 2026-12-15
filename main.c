@@ -506,11 +506,90 @@ void update_victory_screen(void) {
   if (pad_trig & (PAD_START | PAD_A)) game_state = STATE_TITLE;
 }
 
+// Ricoh 2A03 APU registers
+#define APU_PL1_VOL  (*(volatile uint8_t*)0x4000)
+#define APU_PL1_LO   (*(volatile uint8_t*)0x4002)
+#define APU_PL1_HI   (*(volatile uint8_t*)0x4003)
+#define APU_TRI_CTRL (*(volatile uint8_t*)0x4008)
+#define APU_TRI_LO   (*(volatile uint8_t*)0x400A)
+#define APU_TRI_HI   (*(volatile uint8_t*)0x400B)
+#define APU_STATUS   (*(volatile uint8_t*)0x4015)
+
+// NTSC 11-bit timer periods for G-minor Danse Macabre notes
+const uint16_t note_tbl[] = {
+  0,    // 0: Rest
+  851,  // 1: G2  (bass)
+  568,  // 2: D3  (bass)
+  536,  // 3: Eb3 (bass)
+  379,  // 4: A3
+  284,  // 5: D4
+  268,  // 6: Eb4
+  225,  // 7: F#4
+  213,  // 8: G4
+  190,  // 9: A4
+  179,  // 10: Bb4
+  160,  // 11: C5
+  142,  // 12: D5
+  134   // 13: Eb5
+};
+
+// [lead_note, bass_note, duration_frames] (14 frames = 1 eighth-note at ~142 BPM waltz)
+const uint8_t danse_seq[] = {
+  // Midnight bell + tritone violin tuning (D-A / D-Eb)
+  12,0,28, 12,0,28,  5,1,14, 9,2,14, 5,2,14,  5,1,14, 6,3,14, 5,3,14,
+  5,1,14,  9,2,14, 5,2,14,  5,1,14, 6,3,28,
+  // Main G-minor Danse Macabre waltz theme
+  8,1,14, 10,2,14, 12,2,14, 11,1,14, 10,2,14, 9,2,14,
+  8,1,14,  7,2,14,  8,2,14,  9,1,28,  4,2,14,
+  8,1,14, 10,2,14, 12,2,14, 13,3,14, 12,3,14, 11,3,14,
+  10,1,14, 9,2,14,  7,2,14,  8,1,42
+};
+
+uint8_t mus_pos, mus_timer, mus_env;
+
+void init_music(void) {
+  APU_STATUS = 0x05; // Enable Pulse 1 + Triangle
+  mus_pos = 0; mus_timer = 1; mus_env = 0;
+}
+
+void update_music(void) {
+  uint8_t lead, bass;
+  uint16_t p;
+  if (--mus_timer == 0) {
+    lead = danse_seq[mus_pos];
+    bass = danse_seq[mus_pos + 1];
+    mus_timer = danse_seq[mus_pos + 2];
+    mus_pos += 3;
+    if (mus_pos >= sizeof(danse_seq)) mus_pos = 12; // Loop from tritone/waltz after midnight bells!
+
+    if (lead) {
+      p = note_tbl[lead];
+      APU_PL1_LO = p & 0xFF;
+      APU_PL1_HI = (p >> 8) | 0x08;
+      mus_env = 12;
+    } else {
+      mus_env = 0;
+    }
+
+    if (bass) {
+      p = note_tbl[bass];
+      APU_TRI_CTRL = 0xFF;
+      APU_TRI_LO = p & 0xFF;
+      APU_TRI_HI = (p >> 8) | 0x08;
+    } else {
+      APU_TRI_CTRL = 0x00;
+    }
+  }
+  // Gentle staccato decay on Pulse 1 lead
+  APU_PL1_VOL = 0x70 | (mus_env > 2 ? mus_env-- : mus_env);
+}
+
 void main(void) {
   pal_all(palette); pal_bright(4); bank_spr(1); bank_bg(1);
+  init_music();
   init_title_screen();
   while (1) {
-    ppu_wait_nmi(); frame_cnt++;
+    ppu_wait_nmi(); frame_cnt++; update_music();
     pad_prev = pad_curr; pad_curr = pad_poll(0); pad_trig = pad_curr & ~pad_prev;
     if (game_state == STATE_TITLE) { update_title_screen(); if (game_state == STATE_CREDITS) init_credits_screen(); }
     else if (game_state == STATE_CREDITS) { update_credits_screen(); if (game_state == STATE_GAME) init_game_screen(); }
@@ -520,7 +599,8 @@ void main(void) {
       else if (game_state == STATE_STAGE_CLEAR) init_stageclear_screen();
       else if (game_state == STATE_VICTORY) init_victory_screen();
     } else if (game_state == STATE_STAGE_CLEAR) { update_stageclear_screen(); if (game_state == STATE_GAME) init_game_screen(); }
-    else if (game_state == STATE_VICTORY) { update_victory_screen(); if (game_state == STATE_TITLE) init_title_screen(); }
+    else if (game_state == STATE_VICTORY) { update_victory_screen(); if (game_state == STATE_TITLE) init_music();
+  init_title_screen(); }
     else { update_gameover_screen(); if (game_state == STATE_GAME) init_game_screen(); }
   }
 }
