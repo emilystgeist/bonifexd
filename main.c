@@ -400,12 +400,10 @@ void init_game_screen(void) {
     vram_adr(NTADR_A(0, y));
     for (x = 0; x < 32; ++x) vram_put(((x + y) & 1) ? TILE_BRICK_A : TILE_BRICK_B);
   }
-  // Carve out full-height black shaft (X = 5..22, Y = 0..27) so top of playfield is brick-free
   for (y = 0; y < 28; ++y) {
     vram_adr(NTADR_A(BOARD_ORIGIN_X - 1, y));
     for (x = 0; x < 18; ++x) vram_put(TILE_EMPTY);
   }
-  // Carve out clean black HUD box on the right
   for (y = 3; y <= 19; ++y) {
     vram_adr(NTADR_A(23, y));
     for (x = 0; x < 8; ++x) vram_put(TILE_EMPTY);
