@@ -44,7 +44,8 @@
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint8_t game_speed = 1;
-uint8_t hand_sec, hand_ticks, hand_col, hand_anim;
+uint8_t hand_sec, hand_ticks, hand_col, hand_anim, hand_msg_timer;
+const char *hand_msg;
 const uint8_t speed_delays[3] = { 38, 22, 11 };
 uint16_t score;
 uint16_t hi_score = 500;
@@ -446,7 +447,7 @@ void spawn_capsule(void) {
   else { next_c1 = (rand8() % 3) + 1; }
   next_c2 = (rand8() % 3) + 1;
   cap.drop_timer = 0; play_phase = PHASE_FALLING; combo_mult = 1;
-  if (!can_place_capsule(cap.x, cap.y, cap.rot)) { play_sfx(SFX_GAMEOVER); set_vram_update(NULL); game_state = STATE_GAMEOVER; }
+  if (!can_place_capsule(cap.x, cap.y, cap.rot)) { hand_msg = "HEX SHIFT!  "; play_sfx(SFX_GAMEOVER); set_vram_update(NULL); game_state = STATE_GAMEOVER; }
 }
 
 void init_game_screen(void) {
@@ -557,7 +558,7 @@ void lock_capsule(void) {
   } else if (find_matches()) {
     play_sfx(SFX_CLEAR); play_phase = PHASE_CLEAR; state_timer = 14;
   } else {
-    play_sfx(SFX_LOCK); spawn_capsule();
+    hand_msg = "CRYPT PUSH! "; play_sfx(SFX_LOCK); spawn_capsule();
   }
 }
 
@@ -578,7 +579,7 @@ void update_skull_anim(void) {
 void trigger_skeleton_hand(void) {
   uint8_t act = rand8() & 3;
   uint8_t r, idx, col;
-  hand_anim = 28;
+  hand_anim = 28; hand_msg_timer = 120;
 
   if (act == 0) {
     // HARMFUL 1: Push target column up 1 row & plant a new skull at the bottom!
@@ -596,7 +597,7 @@ void trigger_skeleton_hand(void) {
       virus_count++;
       queue_hud_vram();
     }
-    play_sfx(SFX_LOCK);
+    hand_msg = "CRYPT PUSH! "; play_sfx(SFX_LOCK);
   } else if (act == 1) {
     // HARMFUL 2: Curse-scramble colors in that column
     for (r = 4; r < BOARD_H; ++r) {
@@ -607,7 +608,7 @@ void trigger_skeleton_hand(void) {
         dirty_mask[idx] = 1;
       }
     }
-    play_sfx(SFX_GAMEOVER);
+    hand_msg = "HEX SHIFT!  "; play_sfx(SFX_GAMEOVER);
   } else if (act == 2) {
     // HELPFUL 1: Bone Snatch! Crush bottom 3 cells of the column & trigger cascade
     for (r = 0; r < BOARD_W * BOARD_H; ++r) clear_mask[r] = 0;
@@ -615,7 +616,7 @@ void trigger_skeleton_hand(void) {
       idx = r * BOARD_W + hand_col;
       if (board[idx] != CELL_EMPTY) clear_mask[idx] = 1;
     }
-    execute_clear();
+    hand_msg = "BONE SNATCH!"; execute_clear();
     queue_hud_vram();
     play_sfx(SFX_CLEAR);
     if (virus_count == 0) { set_vram_update(NULL); play_sfx(SFX_STAGE); game_state = (stage_num >= 6) ? STATE_VICTORY : STATE_STAGE_CLEAR; return; }
@@ -623,7 +624,7 @@ void trigger_skeleton_hand(void) {
     state_timer = 6;
   } else {
     // HELPFUL 2: Arcane Gift (+2 Soul Charge!)
-    soul_charge += 2;
+    hand_msg = "SOUL GIFT!  "; soul_charge += 2;
     if (soul_charge > 4) soul_charge = 4;
     queue_hud_vram();
     play_sfx(SFX_CLEAR);
@@ -638,6 +639,11 @@ void update_game_screen(void) {
   update_skull_anim();
 
   if (hand_anim > 0) hand_anim--;
+  if (hand_msg_timer > 0) {
+    uint8_t m;
+    hand_msg_timer--;
+    for (m = 0; m < 12; ++m) vram_buf_put(NTADR_A(8 + m, 2), hand_msg_timer ? hand_msg[m] : ' ');
+  }
   if (play_phase == PHASE_FALLING) {
     if (--hand_ticks == 0) {
       hand_ticks = 60;
