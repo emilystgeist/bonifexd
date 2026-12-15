@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 //#link "chr_generic.s"
+//#link "DanseMacabre.c"
 
 #define STATE_TITLE    0
 #define STATE_CREDITS  1
@@ -655,96 +656,8 @@ void update_victory_screen(void) {
   if (pad_trig & (PAD_START | PAD_A)) game_state = STATE_TITLE;
 }
 
-// Ricoh 2A03 APU registers
-#define APU_PL1_VOL  (*(volatile uint8_t*)0x4000)
-#define APU_PL1_LO   (*(volatile uint8_t*)0x4002)
-#define APU_PL1_HI   (*(volatile uint8_t*)0x4003)
-#define APU_TRI_CTRL (*(volatile uint8_t*)0x4008)
-#define APU_TRI_LO   (*(volatile uint8_t*)0x400A)
-#define APU_TRI_HI   (*(volatile uint8_t*)0x400B)
-#define APU_STATUS   (*(volatile uint8_t*)0x4015)
-
-// NTSC 11-bit timer periods for G-minor Danse Macabre notes
-const uint16_t note_tbl[] = {
-  0,    // 0: Rest
-  851,  // 1: G2  (bass)
-  568,  // 2: D3  (bass)
-  536,  // 3: Eb3 (bass)
-  379,  // 4: A3
-  284,  // 5: D4
-  268,  // 6: Eb4
-  225,  // 7: F#4
-  213,  // 8: G4
-  190,  // 9: A4
-  179,  // 10: Bb4
-  160,  // 11: C5
-  142,  // 12: D5
-  134,  // 13: Eb5
-  112,  // 14: F#5
-  106   // 15: G5
-};
-
-// [lead_note, bass_note, duration_frames] (14 frames = 1 eighth-note at ~142 BPM waltz)
-const uint8_t danse_seq[] = {
-  // Midnight bell + tritone violin tuning (D-A / D-Eb)
-  12,0,28, 12,0,28,  5,1,14, 9,2,14, 5,2,14,  5,1,14, 6,3,14, 5,3,14,
-  5,1,14,  9,2,14, 5,2,14,  5,1,14, 6,3,28,
-  // Main G-minor Danse Macabre waltz theme
-  8,1,14, 10,2,14, 12,2,14, 11,1,14, 10,2,14, 9,2,14,
-  8,1,14,  7,2,14,  8,2,14,  9,1,28,  4,2,14,
-  8,1,14, 10,2,14, 12,2,14, 13,3,14, 12,3,14, 11,3,14,
-  10,1,14, 9,2,14,  7,2,14,  8,1,42,
-  // B-section: rattling xylophone skeleton dance
-  12,1,7, 10,0,7, 8,2,7, 5,0,7, 8,2,7, 10,0,7,
-  12,1,7, 13,0,7, 12,2,7, 10,0,7, 9,2,7, 7,0,7,
-  8,1,7, 10,0,7, 12,2,7, 15,0,14, 14,2,7, 15,0,7,
-  12,1,14, 10,2,14, 8,2,28,
-  // Second half of skeleton dance answering phrase
-  15,1,7, 13,0,7, 12,2,7, 10,0,7, 12,2,7, 13,0,7,
-  15,1,7, 14,0,7, 15,2,7, 12,0,7, 10,2,7, 9,0,7,
-  10,1,7, 9,0,7, 8,2,7, 7,0,7, 9,2,7, 7,0,7,
-  8,1,42
-};
-
-uint8_t mus_pos, mus_timer, mus_env;
-
-void init_music(void) {
-  APU_STATUS = 0x0F; // Enable Pulse 1 + Triangle
-  mus_pos = 0; mus_timer = 1; mus_env = 0;
-}
-
-void update_music(void) {
-  uint8_t lead, bass;
-  uint16_t p;
-  if (--mus_timer == 0) {
-    lead = danse_seq[mus_pos];
-    bass = danse_seq[mus_pos + 1];
-    mus_timer = danse_seq[mus_pos + 2];
-    mus_pos += 3;
-    if (mus_pos >= sizeof(danse_seq)) mus_pos = 12; // Loop from tritone/waltz after midnight bells!
-
-    if (lead) {
-      p = note_tbl[lead];
-      APU_PL1_LO = p & 0xFF;
-      APU_PL1_HI = (p >> 8) | 0x08;
-      mus_env = 12;
-    } else {
-      mus_env = 0;
-    }
-
-    if (bass) {
-      p = note_tbl[bass];
-      APU_TRI_CTRL = 0xFF;
-      APU_TRI_LO = p & 0xFF;
-      APU_TRI_HI = (p >> 8) | 0x08;
-    } else {
-      APU_TRI_CTRL = 0x00;
-    }
-  }
-  // Gentle staccato decay on Pulse 1 lead
-  if (mus_env > 0) mus_env--;
-  APU_PL1_VOL = 0x70 | mus_env;
-}
+void init_music(void);
+void update_music(void);
 
 void main(void) {
   pal_all(palette); pal_bright(4); bank_spr(1); bank_bg(1);
