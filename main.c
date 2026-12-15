@@ -6,7 +6,8 @@
 
 #define STATE_TITLE   0
 #define STATE_CREDITS 1
-#define STATE_GAME    2
+#define STATE_GAME     2
+#define STATE_GAMEOVER 3
 
 #define PHASE_FALLING 0
 #define PHASE_CLEAR   1
@@ -332,8 +333,7 @@ void spawn_capsule(void) {
 
   if (!can_place_capsule(cap.x, cap.y, cap.rot)) {
     set_vram_update(NULL);
-    stage_num = 1;
-    init_game_screen();
+    game_state = STATE_GAMEOVER;
   }
 }
 
@@ -450,6 +450,26 @@ void update_game_screen(void) {
   draw_active_capsule();
 }
 
+void init_gameover_screen(void) {
+  ppu_off();
+  oam_clear();
+  vram_adr(NTADR_A(0, 0));
+  vram_fill(TILE_EMPTY, 1024);
+  vram_adr(NTADR_A(8, 12));
+  vram_write("YOU DONE GOOFED", 15);
+  vram_adr(NTADR_A(10, 16));
+  vram_write("PRESS START", 11);
+  game_state = STATE_GAMEOVER;
+  ppu_on_all();
+}
+
+void update_gameover_screen(void) {
+  if (pad_trig & (PAD_START | PAD_A)) {
+    stage_num = 1;
+    game_state = STATE_GAME;
+  }
+}
+
 void main(void) {
   pal_all(palette);
   pal_bright(4);
@@ -469,8 +489,12 @@ void main(void) {
     } else if (game_state == STATE_CREDITS) {
       update_credits_screen();
       if (game_state == STATE_GAME) init_game_screen();
-    } else {
+    } else if (game_state == STATE_GAME) {
       update_game_screen();
+      if (game_state == STATE_GAMEOVER) init_gameover_screen();
+    } else {
+      update_gameover_screen();
+      if (game_state == STATE_GAME) init_game_screen();
     }
   }
 }
