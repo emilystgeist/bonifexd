@@ -42,6 +42,8 @@
 
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
+uint8_t game_speed = 1;
+const uint8_t speed_delays[3] = { 38, 22, 11 };
 uint16_t score;
 uint8_t pad_curr, pad_prev, pad_trig;
 
@@ -145,14 +147,18 @@ void init_title_screen(void) {
     vram_adr(NTADR_A(0, y));
     for (x = 0; x < 32; ++x) vram_put(((x + y) & 1) ? TILE_BRICK_A : TILE_BRICK_B);
   }
-  for (y = 9; y <= 13; ++y) {
+  for (y = 9; y <= 15; ++y) {
     vram_adr(NTADR_A(8, y));
     for (x = 0; x < 16; ++x) vram_put(TILE_EMPTY);
   }
   vram_adr(NTADR_A(11, 11)); vram_write("BONIFEX D", 9);
-  vram_buf[0] = MSB(NTADR_A(10, 18)) | NT_UPD_HORZ;
-  vram_buf[1] = LSB(NTADR_A(10, 18));
-  vram_buf[2] = 11; vram_buf[14] = NT_UPD_EOF;
+  vram_buf[0]  = MSB(NTADR_A(10, 18)) | NT_UPD_HORZ;
+  vram_buf[1]  = LSB(NTADR_A(10, 18));
+  vram_buf[2]  = 11;
+  vram_buf[14] = MSB(NTADR_A(10, 14)) | NT_UPD_HORZ;
+  vram_buf[15] = LSB(NTADR_A(10, 14));
+  vram_buf[16] = 11;
+  vram_buf[28] = NT_UPD_EOF;
   set_vram_update(vram_buf);
   game_state = STATE_TITLE; ppu_on_all();
 }
@@ -160,7 +166,10 @@ void init_title_screen(void) {
 void update_title_screen(void) {
   uint8_t i, idx_x, idx_y, sprid = 0, cx, cy, flame_tile;
   const char *msg = (frame_cnt & 0x20) ? "PRESS START" : "           ";
-  for (i = 0; i < 11; ++i) vram_buf[3 + i] = msg[i];
+  const char *spd_str = (game_speed == 0) ? "SPEED: LOW " : (game_speed == 1) ? "SPEED: MED " : "SPEED: HIGH";
+  if (pad_trig & (PAD_RIGHT | PAD_SELECT)) { game_speed = (game_speed + 1) % 3; play_sfx(SFX_ROTATE); }
+  if (pad_trig & PAD_LEFT) { game_speed = (game_speed + 2) % 3; play_sfx(SFX_ROTATE); }
+  for (i = 0; i < 11; ++i) { vram_buf[3 + i] = msg[i]; vram_buf[17 + i] = spd_str[i]; }
   oam_clear();
   flame_tile = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
   for (i = 0; i < 4; ++i) {
@@ -265,7 +274,7 @@ void execute_clear(void) {
   for (i = 0; i < BOARD_W * BOARD_H; ++i) {
     if (clear_mask[i]) {
       type = board[i] & TYPE_MASK;
-      if (type == TYPE_VIRUS) { if (virus_count > 0) virus_count--; if (soul_charge < 4) soul_charge++; score += (10 * combo_mult); } else { score += (2 * combo_mult); }
+      if (type == TYPE_VIRUS) { if (virus_count > 0) virus_count--; if (soul_charge < 4) soul_charge++; score += (10 * (game_speed + 1) * combo_mult); } else { score += (2 * (game_speed + 1) * combo_mult); }
       if (type == TYPE_PILL_L && (i & 7) < 7 && !clear_mask[i + 1]) board[i + 1] = TYPE_SINGLE | (board[i + 1] & COLOR_MASK);
       else if (type == TYPE_PILL_R && (i & 7) > 0 && !clear_mask[i - 1]) board[i - 1] = TYPE_SINGLE | (board[i - 1] & COLOR_MASK);
       else if (type == TYPE_PILL_T && i < 88 && !clear_mask[i + 8]) board[i + 8] = TYPE_SINGLE | (board[i + 8] & COLOR_MASK);
@@ -532,7 +541,7 @@ void update_game_screen(void) {
       else if (can_place_capsule(cap.x - 1, cap.y, next_rot)) { cap.x--; cap.rot = next_rot; }
     }
     cap.drop_timer++;
-    if (cap.drop_timer >= ((pad_curr & PAD_DOWN) ? 3 : 30)) {
+    if (cap.drop_timer >= ((pad_curr & PAD_DOWN) ? 3 : (speed_delays[game_speed] - stage_num))) {
       cap.drop_timer = 0;
       if (can_place_capsule(cap.x, cap.y + 1, cap.rot)) cap.y++;
       else lock_capsule();
