@@ -34,6 +34,7 @@
 #define TILE_WALL    0x03
 #define TILE_PILL    0x08
 #define TILE_VIRUS   0x09
+#define TILE_VIRUS_B 0x0A
 #define TILE_CANDLE  0x0B
 #define TILE_FLAME_A 0x0C
 #define TILE_FLAME_B 0x0D
@@ -437,9 +438,23 @@ void lock_capsule(void) {
   if (find_matches()) { play_phase = PHASE_CLEAR; state_timer = 14; }
   else spawn_capsule();
 }
+void update_skull_anim(void) {
+  uint8_t i, gx, gy, tile;
+  if ((frame_cnt & 0x0F) != 0) return; // Flip jaw every 16 frames (~3.75x/sec)
+  tile = (frame_cnt & 0x10) ? TILE_VIRUS_B : TILE_VIRUS;
+  for (i = 0; i < BOARD_W * BOARD_H; ++i) {
+    if ((board[i] & TYPE_MASK) == TYPE_VIRUS) {
+      gx = BOARD_ORIGIN_X + (i & 7);
+      gy = BOARD_ORIGIN_Y + (i >> 3);
+      vram_buf_put(NTADR_A(gx, gy), tile);
+    }
+  }
+}
+
 void update_game_screen(void) {
   vram_buf_reset();
   if (flush_dirty_vram()) { draw_active_capsule(); return; }
+  update_skull_anim();
 
   if (play_phase == PHASE_FALLING) {
     if ((pad_trig & PAD_LEFT) && can_place_capsule(cap.x - 1, cap.y, cap.rot)) cap.x--;
