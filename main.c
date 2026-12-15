@@ -46,6 +46,7 @@ uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint8_t game_speed = 1;
 const uint8_t speed_delays[3] = { 38, 22, 11 };
 uint16_t score;
+uint16_t hi_score = 500;
 uint8_t pad_curr, pad_prev, pad_trig;
 
 uint8_t board[BOARD_W * BOARD_H];
@@ -208,11 +209,12 @@ void init_title_screen(void) {
     vram_adr(NTADR_A(8, y));
     for (x = 0; x < 16; ++x) vram_put(TILE_EMPTY);
   }
-  for (y = 23; y <= 25; ++y) {
+  for (y = 22; y <= 25; ++y) {
     vram_adr(NTADR_A(8, y));
     for (x = 0; x < 16; ++x) vram_put(TILE_EMPTY);
   }
   vram_adr(NTADR_A(11, 11)); vram_write("BONIFEX D", 9);
+  draw_hiscore_at(11, 23);
   vram_buf[0]  = MSB(NTADR_A(10, 18)) | NT_UPD_HORZ;
   vram_buf[1]  = LSB(NTADR_A(10, 18));
   vram_buf[2]  = 11;
@@ -347,7 +349,7 @@ void execute_clear(void) {
   for (i = 0; i < BOARD_W * BOARD_H; ++i) {
     if (clear_mask[i]) {
       type = board[i] & TYPE_MASK;
-      if (type == TYPE_VIRUS) { if (virus_count > 0) virus_count--; if (soul_charge < 4) soul_charge++; score += (10 * (game_speed + 1) * combo_mult); } else { score += (2 * (game_speed + 1) * combo_mult); }
+      if (type == TYPE_VIRUS) { if (virus_count > 0) virus_count--; if (soul_charge < 4) soul_charge++; score += (10 * (game_speed + 1) * combo_mult); } else { score += (2 * (game_speed + 1) * combo_mult); } if (score > hi_score) hi_score = score;
       if (type == TYPE_PILL_L && (i & 7) < 7 && !clear_mask[i + 1]) board[i + 1] = TYPE_SINGLE | (board[i + 1] & COLOR_MASK);
       else if (type == TYPE_PILL_R && (i & 7) > 0 && !clear_mask[i - 1]) board[i - 1] = TYPE_SINGLE | (board[i - 1] & COLOR_MASK);
       else if (type == TYPE_PILL_T && i < 88 && !clear_mask[i + 8]) board[i + 8] = TYPE_SINGLE | (board[i + 8] & COLOR_MASK);
@@ -598,12 +600,26 @@ void draw_score_at(uint8_t x, uint8_t y) {
   vram_put('0' + d1); vram_put('0' + (uint8_t)s); vram_put('0');
 }
 
+void draw_hiscore_at(uint8_t x, uint8_t y) {
+  uint16_t s = hi_score;
+  uint8_t d4 = 0, d3 = 0, d2 = 0, d1 = 0;
+  while (s >= 10000) { s -= 10000; d4++; }
+  while (s >= 1000)  { s -= 1000;  d3++; }
+  while (s >= 100)   { s -= 100;   d2++; }
+  while (s >= 10)    { s -= 10;    d1++; }
+  vram_adr(NTADR_A(x, y));
+  vram_write("HI ", 3);
+  vram_put('0' + d4); vram_put('0' + d3); vram_put('0' + d2);
+  vram_put('0' + d1); vram_put('0' + (uint8_t)s); vram_put('0');
+}
+
 void init_gameover_screen(void) {
   ppu_off(); oam_clear();
   vram_adr(NTADR_A(0, 0)); vram_fill(TILE_EMPTY, 1024);
   vram_adr(NTADR_A(8, 11));  vram_write("YOU DONE GOOFED", 15);
   draw_score_at(10, 14);
-  vram_adr(NTADR_A(10, 17)); vram_write("PRESS START", 11);
+  draw_hiscore_at(11, 16);
+  vram_adr(NTADR_A(10, 19)); vram_write("PRESS START", 11);
   game_state = STATE_GAMEOVER; ppu_on_all();
 }
 
