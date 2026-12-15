@@ -366,7 +366,6 @@ void init_game_screen(void) {
   vram_adr(NTADR_A(0, 0));
   vram_fill(TILE_EMPTY, 1024);
   vram_adr(NTADR_A(11, 3));
-  vram_write("BONIFEX D", 9);
 
   for (y = 0; y < BOARD_H; ++y) {
     vram_adr(NTADR_A(BOARD_ORIGIN_X - 1, BOARD_ORIGIN_Y + y));
