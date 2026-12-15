@@ -307,7 +307,7 @@ void spawn_capsule(void) {
   cap.color1 = next_c1; cap.color2 = next_c2;
   next_c1 = (rand8() % 3) + 1; next_c2 = (rand8() % 3) + 1;
   cap.drop_timer = 0; play_phase = PHASE_FALLING;
-  if (!can_place_capsule(cap.x, cap.y, cap.rot)) { set_vram_update(NULL); game_state = STATE_GAMEOVER; }
+  if (!can_place_capsule(cap.x, cap.y, cap.rot)) { play_sfx(SFX_GAMEOVER); set_vram_update(NULL); game_state = STATE_GAMEOVER; }
 }
 
 void init_game_screen(void) {
@@ -377,8 +377,8 @@ void lock_capsule(void) {
   else                   { board[i1] = TYPE_PILL_T | cap.color1; board[i2] = TYPE_PILL_B | cap.color2; }
   dirty_mask[i1] = 1;
   if ((int8_t)cap.y + dy >= 0) dirty_mask[i2] = 1;
-  if (find_matches()) { play_phase = PHASE_CLEAR; state_timer = 14; }
-  else spawn_capsule();
+  if (find_matches()) { play_sfx(SFX_CLEAR); play_phase = PHASE_CLEAR; state_timer = 14; }
+  else { play_sfx(SFX_LOCK); spawn_capsule(); }
 }
 
 void update_skull_anim(void) {
@@ -403,6 +403,7 @@ void update_game_screen(void) {
   if (play_phase == PHASE_FALLING) {
     if ((pad_trig & PAD_LEFT) && can_place_capsule(cap.x - 1, cap.y, cap.rot)) cap.x--;
     if ((pad_trig & PAD_RIGHT) && can_place_capsule(cap.x + 1, cap.y, cap.rot)) cap.x++;
+    if (pad_trig & (PAD_A | PAD_B)) play_sfx(SFX_ROTATE);
     if (pad_trig & PAD_A) {
       uint8_t next_rot = (cap.rot + 1) & 3;
       if (can_place_capsule(cap.x, cap.y, next_rot)) cap.rot = next_rot;
@@ -425,6 +426,7 @@ void update_game_screen(void) {
       execute_clear(); queue_hud_vram();
       if (virus_count == 0) {
         set_vram_update(NULL);
+        play_sfx(SFX_STAGE);
         game_state = (stage_num >= 6) ? STATE_VICTORY : STATE_STAGE_CLEAR;
         return;
       }
@@ -433,7 +435,7 @@ void update_game_screen(void) {
   } else if (play_phase == PHASE_CASCADE) {
     if (state_timer > 0) state_timer--;
     else if (apply_cascade_step()) state_timer = 6;
-    else if (find_matches()) { play_phase = PHASE_CLEAR; state_timer = 14; }
+    else if (find_matches()) { play_sfx(SFX_CLEAR); play_phase = PHASE_CLEAR; state_timer = 14; }
     else spawn_capsule();
   }
   draw_active_capsule();
@@ -547,8 +549,62 @@ const uint8_t danse_seq[] = {
 
 uint8_t mus_pos, mus_timer, mus_env;
 
+#define APU_PL2_VOL  (*(volatile uint8_t*)0x4004)
+#define APU_PL2_LO   (*(volatile uint8_t*)0x4006)
+#define APU_PL2_HI   (*(volatile uint8_t*)0x4007)
+#define APU_NOI_VOL  (*(volatile uint8_t*)0x400C)
+#define APU_NOI_LO   (*(volatile uint8_t*)0x400E)
+#define APU_NOI_HI   (*(volatile uint8_t*)0x400F)
+
+#define SFX_ROTATE   1
+#define SFX_LOCK     2
+#define SFX_CLEAR    3
+#define SFX_STAGE    4
+#define SFX_GAMEOVER 5
+
+uint8_t sfx_id, sfx_timer;
+
+void play_sfx(uint8_t id) {
+  sfx_id = id;
+  sfx_timer = 0;
+}
+
+void update_sfx(void) {
+  uint16_t p = 0;
+  if (!sfx_id) return;
+  sfx_timer++;
+
+  if (sfx_id == SFX_ROTATE) {
+    if (sfx_timer == 1) { APU_PL2_VOL = 0x79; APU_PL2_LO = 130; APU_PL2_HI = 0x08; }
+    else if (sfx_timer >= 4) { APU_PL2_VOL = 0x70; sfx_id = 0; }
+  } else if (sfx_id == SFX_LOCK) {
+    if (sfx_timer == 1) { APU_NOI_VOL = 0x1A; APU_NOI_LO = 0x0C; APU_NOI_HI = 0x08; }
+    else if (sfx_timer >= 5) { APU_NOI_VOL = 0x10; sfx_id = 0; }
+  } else if (sfx_id == SFX_CLEAR) {
+    if (sfx_timer == 1) { p = 142; APU_NOI_VOL = 0x19; APU_NOI_LO = 0x05; APU_NOI_HI = 0x08; }
+    else if (sfx_timer == 5) { p = 112; APU_NOI_VOL = 0x10; }
+    else if (sfx_timer == 9) p = 95;
+    else if (sfx_timer >= 15) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
+    if (p) { APU_PL2_VOL = 0x7D; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
+  } else if (sfx_id == SFX_STAGE) {
+    if (sfx_timer == 1) p = 142;
+    else if (sfx_timer == 7) p = 112;
+    else if (sfx_timer == 13) p = 95;
+    else if (sfx_timer == 19) p = 71;
+    else if (sfx_timer >= 32) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
+    if (p) { APU_PL2_VOL = 0x7E; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
+  } else if (sfx_id == SFX_GAMEOVER) {
+    if (sfx_timer == 1) p = 284;
+    else if (sfx_timer == 9) p = 301;
+    else if (sfx_timer == 17) p = 319;
+    else if (sfx_timer == 25) p = 426;
+    else if (sfx_timer >= 42) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
+    if (p) { APU_PL2_VOL = 0x7C; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
+  }
+}
+
 void init_music(void) {
-  APU_STATUS = 0x05; // Enable Pulse 1 + Triangle
+  APU_STATUS = 0x0F; // Enable Pulse 1 + Triangle
   mus_pos = 0; mus_timer = 1; mus_env = 0;
 }
 
@@ -589,7 +645,7 @@ void main(void) {
   init_music();
   init_title_screen();
   while (1) {
-    ppu_wait_nmi(); frame_cnt++; update_music();
+    ppu_wait_nmi(); frame_cnt++; update_music(); update_sfx();
     pad_prev = pad_curr; pad_curr = pad_poll(0); pad_trig = pad_curr & ~pad_prev;
     if (game_state == STATE_TITLE) { update_title_screen(); if (game_state == STATE_CREDITS) init_credits_screen(); }
     else if (game_state == STATE_CREDITS) { update_credits_screen(); if (game_state == STATE_GAME) init_game_screen(); }
