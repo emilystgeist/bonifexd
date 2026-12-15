@@ -76,10 +76,10 @@ const uint8_t palette[32] = {
   0x0F, 0x0A, 0x1A, 0x2A,  // BG 2: Poison Green
   0x0F, 0x04, 0x14, 0x24,  // BG 3: Arcane Purple
   // Sprite palettes (Falling capsules, candles & blue flames)
-  0x0F, 0x00, 0x10, 0x30,  // SPR 0: Candle wax & Skeletal Claw
+  0x0F, 0x11, 0x21, 0x31,  // SPR 0: Cyan-Blue flames, icy candle wax & bone claw
   0x0F, 0x06, 0x16, 0x26,  // SPR 1: Crimson Red pill
   0x0F, 0x0A, 0x1A, 0x2A,  // SPR 2: Poison Green pill
-  0x0F, 0x01, 0x11, 0x31   // SPR 3: Cyan-Blue candle flame & Soul Capsule!
+  0x0F, 0x04, 0x14, 0x24   // SPR 3: Arcane Purple pill (matches BG 3 skulls!)
 };
 
 void vram_buf_reset(void) {
@@ -279,7 +279,7 @@ void update_title_screen(void) {
     idx_x = (idx_y + 8) & 31;
     cx = 124 + (sin_tbl[idx_x] << 1);
     cy = 105+ sin_tbl[idx_y];
-    sprid = oam_spr(cx, cy - 8, flame_tile, 3, sprid);
+    sprid = oam_spr(cx, cy - 8, flame_tile, 0, sprid);
     sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
   }
 
@@ -733,8 +733,8 @@ void init_stageclear_screen(void) {
 void update_stageclear_screen(void) {
   uint8_t sprid = 0, flame = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
   oam_clear();
-  sprid = oam_spr(96, 95, flame, 3, sprid); sprid = oam_spr(96, 103, TILE_CANDLE, 0, sprid);
-  sprid = oam_spr(152, 95, flame, 3, sprid); sprid = oam_spr(152, 103, TILE_CANDLE, 0, sprid);
+  sprid = oam_spr(96, 95, flame, 0, sprid); sprid = oam_spr(96, 103, TILE_CANDLE, 0, sprid);
+  sprid = oam_spr(152, 95, flame, 0, sprid); sprid = oam_spr(152, 103, TILE_CANDLE, 0, sprid);
   if (state_timer > 0) state_timer--;
   if (state_timer == 0 || (pad_trig & (PAD_START | PAD_A))) { stage_num++; game_state = STATE_GAME; }
 }
@@ -764,7 +764,7 @@ void update_victory_screen(void) {
   for (i = 0; i < 6; ++i) {
     idx_y = ((frame_cnt >> 1) + (i * 5)) & 31; idx_x = (idx_y + 8) & 31;
     cx = 124 + sin_tbl[idx_x] + (sin_tbl[idx_x] >> 1); cy = 108 + sin_tbl[idx_y];
-    sprid = oam_spr(cx, cy - 8, flame, 3, sprid); sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
+    sprid = oam_spr(cx, cy - 8, flame, 0, sprid); sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
   }
   if (pad_trig & (PAD_START | PAD_A)) game_state = STATE_TITLE;
 }
