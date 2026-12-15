@@ -203,7 +203,11 @@ void init_title_screen(void) {
     vram_adr(NTADR_A(0, y));
     for (x = 0; x < 32; ++x) vram_put(((x + y) & 1) ? TILE_BRICK_A : TILE_BRICK_B);
   }
-  for (y = 9; y <= 15; ++y) {
+  for (y = 9; y <= 13; ++y) {
+    vram_adr(NTADR_A(8, y));
+    for (x = 0; x < 16; ++x) vram_put(TILE_EMPTY);
+  }
+  for (y = 23; y <= 25; ++y) {
     vram_adr(NTADR_A(8, y));
     for (x = 0; x < 16; ++x) vram_put(TILE_EMPTY);
   }
@@ -211,8 +215,8 @@ void init_title_screen(void) {
   vram_buf[0]  = MSB(NTADR_A(10, 18)) | NT_UPD_HORZ;
   vram_buf[1]  = LSB(NTADR_A(10, 18));
   vram_buf[2]  = 11;
-  vram_buf[14] = MSB(NTADR_A(10, 14)) | NT_UPD_HORZ;
-  vram_buf[15] = LSB(NTADR_A(10, 14));
+  vram_buf[14] = MSB(NTADR_A(10, 24)) | NT_UPD_HORZ;
+  vram_buf[15] = LSB(NTADR_A(10, 24));
   vram_buf[16] = 11;
   vram_buf[28] = NT_UPD_EOF;
   set_vram_update(vram_buf);
