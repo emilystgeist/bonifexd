@@ -242,7 +242,13 @@ void init_title_screen(void) {
     vram_adr(NTADR_A(8, y));
     for (x = 0; x < 16; ++x) vram_put(TILE_EMPTY);
   }
-  vram_adr(NTADR_A(11, 11)); vram_write("BONIFEX D", 9);
+  {
+    uint8_t ly, lx, tid = 0x70;
+    for (ly = 0; ly < 3; ++ly) {
+      vram_adr(NTADR_A(8, 10 + ly));
+      for (lx = 0; lx < 16; ++lx) vram_put(tid++);
+    }
+  }
   draw_hiscore_at(11, 23);
   vram_buf[0]  = MSB(NTADR_A(10, 18)) | NT_UPD_HORZ;
   vram_buf[1]  = LSB(NTADR_A(10, 18));
