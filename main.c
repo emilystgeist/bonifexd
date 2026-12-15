@@ -140,6 +140,62 @@ uint8_t flush_dirty_vram(void) {
   }
   return 0;
 }
+#define APU_PL2_VOL  (*(volatile uint8_t*)0x4004)
+#define APU_PL2_LO   (*(volatile uint8_t*)0x4006)
+#define APU_PL2_HI   (*(volatile uint8_t*)0x4007)
+#define APU_NOI_VOL  (*(volatile uint8_t*)0x400C)
+#define APU_NOI_LO   (*(volatile uint8_t*)0x400E)
+#define APU_NOI_HI   (*(volatile uint8_t*)0x400F)
+
+#define SFX_ROTATE   1
+#define SFX_LOCK     2
+#define SFX_CLEAR    3
+#define SFX_STAGE    4
+#define SFX_GAMEOVER 5
+
+uint8_t sfx_id, sfx_timer;
+
+void play_sfx(uint8_t id) {
+  sfx_id = id;
+  sfx_timer = 0;
+}
+
+void update_sfx(void) {
+  uint16_t p = 0;
+  if (!sfx_id) return;
+  sfx_timer++;
+
+  if (sfx_id == SFX_ROTATE) {
+    if (sfx_timer == 1) { APU_PL2_VOL = 0x79; APU_PL2_LO = 130; APU_PL2_HI = 0x08; }
+    else if (sfx_timer >= 4) { APU_PL2_VOL = 0x70; sfx_id = 0; }
+  } else if (sfx_id == SFX_LOCK) {
+    if (sfx_timer == 1) { APU_NOI_VOL = 0x1A; APU_NOI_LO = 0x0C; APU_NOI_HI = 0x08; }
+    else if (sfx_timer >= 5) { APU_NOI_VOL = 0x10; sfx_id = 0; }
+  } else if (sfx_id == SFX_CLEAR) {
+    if (sfx_timer == 1) { p = 142; APU_NOI_VOL = 0x19; APU_NOI_LO = 0x05; APU_NOI_HI = 0x08; }
+    else if (sfx_timer == 5) { p = 112; APU_NOI_VOL = 0x10; }
+    else if (sfx_timer == 9) p = 95;
+    else if (sfx_timer >= 15) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
+    if (p) { APU_PL2_VOL = 0x7D; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
+  } else if (sfx_id == SFX_STAGE) {
+    if (sfx_timer == 1) p = 142;
+    else if (sfx_timer == 7) p = 112;
+    else if (sfx_timer == 13) p = 95;
+    else if (sfx_timer == 19) p = 71;
+    else if (sfx_timer >= 32) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
+    if (p) { APU_PL2_VOL = 0x7E; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
+  } else if (sfx_id == SFX_GAMEOVER) {
+    if (sfx_timer == 1) p = 284;
+    else if (sfx_timer == 9) p = 301;
+    else if (sfx_timer == 17) p = 319;
+    else if (sfx_timer == 25) p = 426;
+    else if (sfx_timer >= 42) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
+    if (p) { APU_PL2_VOL = 0x7C; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
+  }
+}
+
+
+
 void init_title_screen(void) {
   uint8_t x, y;
   ppu_off(); oam_clear();
@@ -306,61 +362,6 @@ uint8_t apply_cascade_step(void) {
   }
   return moved;
 }
-#define APU_PL2_VOL  (*(volatile uint8_t*)0x4004)
-#define APU_PL2_LO   (*(volatile uint8_t*)0x4006)
-#define APU_PL2_HI   (*(volatile uint8_t*)0x4007)
-#define APU_NOI_VOL  (*(volatile uint8_t*)0x400C)
-#define APU_NOI_LO   (*(volatile uint8_t*)0x400E)
-#define APU_NOI_HI   (*(volatile uint8_t*)0x400F)
-
-#define SFX_ROTATE   1
-#define SFX_LOCK     2
-#define SFX_CLEAR    3
-#define SFX_STAGE    4
-#define SFX_GAMEOVER 5
-
-uint8_t sfx_id, sfx_timer;
-
-void play_sfx(uint8_t id) {
-  sfx_id = id;
-  sfx_timer = 0;
-}
-
-void update_sfx(void) {
-  uint16_t p = 0;
-  if (!sfx_id) return;
-  sfx_timer++;
-
-  if (sfx_id == SFX_ROTATE) {
-    if (sfx_timer == 1) { APU_PL2_VOL = 0x79; APU_PL2_LO = 130; APU_PL2_HI = 0x08; }
-    else if (sfx_timer >= 4) { APU_PL2_VOL = 0x70; sfx_id = 0; }
-  } else if (sfx_id == SFX_LOCK) {
-    if (sfx_timer == 1) { APU_NOI_VOL = 0x1A; APU_NOI_LO = 0x0C; APU_NOI_HI = 0x08; }
-    else if (sfx_timer >= 5) { APU_NOI_VOL = 0x10; sfx_id = 0; }
-  } else if (sfx_id == SFX_CLEAR) {
-    if (sfx_timer == 1) { p = 142; APU_NOI_VOL = 0x19; APU_NOI_LO = 0x05; APU_NOI_HI = 0x08; }
-    else if (sfx_timer == 5) { p = 112; APU_NOI_VOL = 0x10; }
-    else if (sfx_timer == 9) p = 95;
-    else if (sfx_timer >= 15) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
-    if (p) { APU_PL2_VOL = 0x7D; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
-  } else if (sfx_id == SFX_STAGE) {
-    if (sfx_timer == 1) p = 142;
-    else if (sfx_timer == 7) p = 112;
-    else if (sfx_timer == 13) p = 95;
-    else if (sfx_timer == 19) p = 71;
-    else if (sfx_timer >= 32) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
-    if (p) { APU_PL2_VOL = 0x7E; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
-  } else if (sfx_id == SFX_GAMEOVER) {
-    if (sfx_timer == 1) p = 284;
-    else if (sfx_timer == 9) p = 301;
-    else if (sfx_timer == 17) p = 319;
-    else if (sfx_timer == 25) p = 426;
-    else if (sfx_timer >= 42) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
-    if (p) { APU_PL2_VOL = 0x7C; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
-  }
-}
-
-
 void queue_hud_vram(void) {
   uint16_t s = score;
   uint8_t d4 = 0, d3 = 0, d2 = 0, d1 = 0;
