@@ -187,7 +187,7 @@ void init_credits_screen(void) {
   vram_write("OF WHOM, I CAN SAY,", 18);
 
   vram_adr(NTADR_A(4, 11));
-  vram_write("(folgers voice)", 16);
+  vram_write("(FOLGERS VOICE)", 16);
 
   vram_adr(NTADR_A(2, 13));
   vram_write("YOU'RE MY PRESENT THIS YEAR", 28);
