@@ -198,6 +198,33 @@ void update_sfx(void) {
 
 
 
+void draw_score_at(uint8_t x, uint8_t y) {
+  uint16_t s = score;
+  uint8_t d4 = 0, d3 = 0, d2 = 0, d1 = 0;
+  while (s >= 10000) { s -= 10000; d4++; }
+  while (s >= 1000)  { s -= 1000;  d3++; }
+  while (s >= 100)   { s -= 100;   d2++; }
+  while (s >= 10)    { s -= 10;    d1++; }
+  vram_adr(NTADR_A(x, y));
+  vram_write("SCORE ", 6);
+  vram_put('0' + d4); vram_put('0' + d3); vram_put('0' + d2);
+  vram_put('0' + d1); vram_put('0' + (uint8_t)s); vram_put('0');
+}
+
+void draw_hiscore_at(uint8_t x, uint8_t y) {
+  uint16_t s = hi_score;
+  uint8_t d4 = 0, d3 = 0, d2 = 0, d1 = 0;
+  while (s >= 10000) { s -= 10000; d4++; }
+  while (s >= 1000)  { s -= 1000;  d3++; }
+  while (s >= 100)   { s -= 100;   d2++; }
+  while (s >= 10)    { s -= 10;    d1++; }
+  vram_adr(NTADR_A(x, y));
+  vram_write("HI ", 3);
+  vram_put('0' + d4); vram_put('0' + d3); vram_put('0' + d2);
+  vram_put('0' + d1); vram_put('0' + (uint8_t)s); vram_put('0');
+}
+
+
 void init_title_screen(void) {
   uint8_t x, y;
   ppu_off(); oam_clear();
@@ -585,32 +612,6 @@ void update_game_screen(void) {
     else spawn_capsule();
   }
   draw_active_capsule();
-}
-
-void draw_score_at(uint8_t x, uint8_t y) {
-  uint16_t s = score;
-  uint8_t d4 = 0, d3 = 0, d2 = 0, d1 = 0;
-  while (s >= 10000) { s -= 10000; d4++; }
-  while (s >= 1000)  { s -= 1000;  d3++; }
-  while (s >= 100)   { s -= 100;   d2++; }
-  while (s >= 10)    { s -= 10;    d1++; }
-  vram_adr(NTADR_A(x, y));
-  vram_write("SCORE ", 6);
-  vram_put('0' + d4); vram_put('0' + d3); vram_put('0' + d2);
-  vram_put('0' + d1); vram_put('0' + (uint8_t)s); vram_put('0');
-}
-
-void draw_hiscore_at(uint8_t x, uint8_t y) {
-  uint16_t s = hi_score;
-  uint8_t d4 = 0, d3 = 0, d2 = 0, d1 = 0;
-  while (s >= 10000) { s -= 10000; d4++; }
-  while (s >= 1000)  { s -= 1000;  d3++; }
-  while (s >= 100)   { s -= 100;   d2++; }
-  while (s >= 10)    { s -= 10;    d1++; }
-  vram_adr(NTADR_A(x, y));
-  vram_write("HI ", 3);
-  vram_put('0' + d4); vram_put('0' + d3); vram_put('0' + d2);
-  vram_put('0' + d1); vram_put('0' + (uint8_t)s); vram_put('0');
 }
 
 void init_gameover_screen(void) {
