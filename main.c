@@ -44,6 +44,7 @@
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint8_t game_speed = 1;
+uint8_t hand_sec, hand_ticks, hand_col, hand_anim;
 const uint8_t speed_delays[3] = { 38, 22, 11 };
 uint16_t score;
 uint16_t hi_score = 500;
@@ -453,6 +454,7 @@ void init_game_screen(void) {
   for (i = 0; i < BOARD_W * BOARD_H; ++i) { board[i] = CELL_EMPTY; dirty_mask[i] = 0; }
   for (i = 0; i < 64; ++i) attr_shadow[i] = 0x00;
   spawn_viruses(4 + (stage_num << 1));
+  hand_sec = 60; hand_ticks = 60; hand_col = rand8() & 7; hand_anim = 0;
 
   ppu_off(); oam_clear();
   vram_adr(NTADR_A(0, 0)); vram_fill(TILE_EMPTY, 1024);
@@ -514,6 +516,11 @@ void draw_active_capsule(void) {
   if (next_c1 == COLOR_FLAME) sprid = oam_spr(196, 51, flm, 3, sprid);
   else sprid = draw_meta_spr(192, 47, 0x18, next_c1, sprid);
   sprid = draw_meta_spr(208, 47, 0x18, next_c2, sprid);
+  if (hand_anim > 0) {
+    sprid = draw_meta_spr((BOARD_ORIGIN_X + (hand_col << 1)) * 8, 200 - (hand_anim >> 1), 0x1C, 0, sprid);
+  } else if (hand_sec <= 3) {
+    sprid = draw_meta_spr((BOARD_ORIGIN_X + (hand_col << 1)) * 8, 212 + (frame_cnt & 2), 0x1C, 0, sprid);
+  }
   if (play_phase != PHASE_FALLING) return;
 
   sx1 = (BOARD_ORIGIN_X + (cap.x << 1)) * 8;
@@ -568,12 +575,75 @@ void update_skull_anim(void) {
   }
 }
 
+void trigger_skeleton_hand(void) {
+  uint8_t act = rand8() & 3;
+  uint8_t r, idx, col;
+  hand_anim = 28;
+
+  if (act == 0) {
+    // HARMFUL 1: Push target column up 1 row & plant a new skull at the bottom!
+    if (board[hand_col] == CELL_EMPTY) {
+      for (r = 0; r < BOARD_H - 1; ++r) {
+        idx = r * BOARD_W + hand_col;
+        board[idx] = board[idx + 8];
+        if ((board[idx] & TYPE_MASK) == TYPE_PILL_L || (board[idx] & TYPE_MASK) == TYPE_PILL_R)
+          board[idx] = TYPE_SINGLE | (board[idx] & COLOR_MASK);
+        dirty_mask[idx] = 1;
+      }
+      col = (rand8() % 3) + 1;
+      board[11 * BOARD_W + hand_col] = TYPE_VIRUS | col;
+      dirty_mask[11 * BOARD_W + hand_col] = 1;
+      virus_count++;
+      queue_hud_vram();
+    }
+    play_sfx(SFX_LOCK);
+  } else if (act == 1) {
+    // HARMFUL 2: Curse-scramble colors in that column
+    for (r = 4; r < BOARD_H; ++r) {
+      idx = r * BOARD_W + hand_col;
+      if (board[idx] != CELL_EMPTY) {
+        col = (rand8() % 3) + 1;
+        board[idx] = (board[idx] & TYPE_MASK) | col;
+        dirty_mask[idx] = 1;
+      }
+    }
+    play_sfx(SFX_GAMEOVER);
+  } else if (act == 2) {
+    // HELPFUL 1: Bone Snatch! Crush bottom 3 cells of the column & trigger cascade
+    for (r = 0; r < BOARD_W * BOARD_H; ++r) clear_mask[r] = 0;
+    for (r = 9; r < BOARD_H; ++r) {
+      idx = r * BOARD_W + hand_col;
+      if (board[idx] != CELL_EMPTY) clear_mask[idx] = 1;
+    }
+    execute_clear();
+    queue_hud_vram();
+    play_sfx(SFX_CLEAR);
+    if (virus_count == 0) { set_vram_update(NULL); play_sfx(SFX_STAGE); game_state = (stage_num >= 6) ? STATE_VICTORY : STATE_STAGE_CLEAR; return; }
+    play_phase = PHASE_CASCADE;
+    state_timer = 6;
+  } else {
+    // HELPFUL 2: Arcane Gift (+2 Soul Charge!)
+    soul_charge += 2;
+    if (soul_charge > 4) soul_charge = 4;
+    queue_hud_vram();
+    play_sfx(SFX_CLEAR);
+  }
+  hand_sec = 60;
+  hand_col = rand8() & 7;
+}
+
 void update_game_screen(void) {
   vram_buf_reset();
   if (flush_dirty_vram()) { draw_active_capsule(); return; }
   update_skull_anim();
 
+  if (hand_anim > 0) hand_anim--;
   if (play_phase == PHASE_FALLING) {
+    if (--hand_ticks == 0) {
+      hand_ticks = 60;
+      if (hand_sec > 0) hand_sec--;
+      if (hand_sec == 0) { trigger_skeleton_hand(); draw_active_capsule(); return; }
+    }
     if ((pad_trig & PAD_LEFT) && can_place_capsule(cap.x - 1, cap.y, cap.rot)) cap.x--;
     if ((pad_trig & PAD_RIGHT) && can_place_capsule(cap.x + 1, cap.y, cap.rot)) cap.x++;
     if (pad_trig & (PAD_A | PAD_B)) play_sfx(SFX_ROTATE);
