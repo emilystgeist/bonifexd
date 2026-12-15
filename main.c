@@ -535,11 +535,25 @@ void update_game_screen(void) {
   draw_active_capsule();
 }
 
+void draw_score_at(uint8_t x, uint8_t y) {
+  uint16_t s = score;
+  uint8_t d4 = 0, d3 = 0, d2 = 0, d1 = 0;
+  while (s >= 10000) { s -= 10000; d4++; }
+  while (s >= 1000)  { s -= 1000;  d3++; }
+  while (s >= 100)   { s -= 100;   d2++; }
+  while (s >= 10)    { s -= 10;    d1++; }
+  vram_adr(NTADR_A(x, y));
+  vram_write("SCORE ", 6);
+  vram_put('0' + d4); vram_put('0' + d3); vram_put('0' + d2);
+  vram_put('0' + d1); vram_put('0' + (uint8_t)s); vram_put('0');
+}
+
 void init_gameover_screen(void) {
   ppu_off(); oam_clear();
   vram_adr(NTADR_A(0, 0)); vram_fill(TILE_EMPTY, 1024);
-  vram_adr(NTADR_A(8, 12));  vram_write("YOU DONE GOOFED", 15);
-  vram_adr(NTADR_A(10, 16)); vram_write("PRESS START", 11);
+  vram_adr(NTADR_A(8, 11));  vram_write("YOU DONE GOOFED", 15);
+  draw_score_at(10, 14);
+  vram_adr(NTADR_A(10, 17)); vram_write("PRESS START", 11);
   game_state = STATE_GAMEOVER; ppu_on_all();
 }
 
@@ -581,13 +595,14 @@ void init_victory_screen(void) {
     vram_adr(NTADR_A(0, y));
     for (x = 0; x < 32; ++x) vram_put(((x + y) & 1) ? TILE_BRICK_A : TILE_BRICK_B);
   }
-  for (y = 9; y <= 17; ++y) {
+  for (y = 8; y <= 19; ++y) {
     vram_adr(NTADR_A(5, y));
     for (x = 0; x < 22; ++x) vram_put(TILE_EMPTY);
   }
-  vram_adr(NTADR_A(8, 11));  vram_write("CONGRAGULATIONS", 15);
-  vram_adr(NTADR_A(8, 13));  vram_write("YOU HAVE ESCAPED", 16);
-  vram_adr(NTADR_A(10, 16)); vram_write("PRESS START", 11);
+  vram_adr(NTADR_A(8, 10));  vram_write("CONGRAGULATIONS", 15);
+  vram_adr(NTADR_A(8, 12));  vram_write("YOU HAVE ESCAPED", 16);
+  draw_score_at(10, 15);
+  vram_adr(NTADR_A(10, 18)); vram_write("PRESS START", 11);
   game_state = STATE_VICTORY; ppu_on_all();
 }
 
