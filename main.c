@@ -230,12 +230,11 @@ void update_title_screen(void) {
   const char *spd_str = (game_speed == 0) ? "SPEED: LOW " : (game_speed == 1) ? "SPEED: MED " : "SPEED: HIGH";
   if (pad_trig & (PAD_RIGHT | PAD_SELECT)) { game_speed = (game_speed + 1) % 3; play_sfx(SFX_ROTATE); }
   if (pad_trig & PAD_LEFT) { game_speed = (game_speed + 2) % 3; play_sfx(SFX_ROTATE); }
-  for (i = 0; i < 11; ++i) { vram_buf[3 + i] = msg[i]; vram_buf[17 + i] = spd_str[i]; }
-  oam_clear();
-  flame_tile = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
-  for (i = 0; i < 4; ++i) {
-    idx_y = ((frame_cnt >> 2) + (i * 8)) & 31; idx_x = (idx_y + 8) & 31;
-    cx = 124 + sin_tbl[idx_x] + (sin_tbl[idx_x] >> 1); cy = 112 + sin_tbl[idx_y];
+  for (i = 0; i < 6; ++i) {
+    idx_y = ((frame_cnt >> 2) + (i * 5)) & 31;
+    idx_x = (idx_y + 8) & 31;
+    cx = 124 + (sin_tbl[idx_x] << 1);
+    cy = 112 + sin_tbl[idx_y];
     sprid = oam_spr(cx, cy - 8, flame_tile, 3, sprid);
     sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
   }
