@@ -29,11 +29,11 @@
 #define TYPE_MASK    0x1C
 
 #define TILE_EMPTY   0x00
-#define TILE_BRICK_A 0x23
-#define TILE_BRICK_B 0x3D
-#define TILE_WALL    0x23
+#define TILE_BRICK_A 0x01
+#define TILE_BRICK_B 0x02
+#define TILE_WALL    0x03
 #define TILE_PILL    0x08
-#define TILE_VIRUS   0x40
+#define TILE_VIRUS   0x09
 #define TILE_CANDLE  0x0B
 #define TILE_FLAME_A 0x0C
 #define TILE_FLAME_B 0x0D
@@ -84,6 +84,17 @@ void vram_buf_put(uint16_t addr, uint8_t val) {
   vram_buf[vram_idx]   = NT_UPD_EOF;
 }
 
+uint8_t get_cell_tile(uint8_t cell) {
+  uint8_t t = cell & TYPE_MASK;
+  if (cell == CELL_EMPTY) return TILE_EMPTY;
+  if (t == TYPE_VIRUS)  return TILE_VIRUS;
+  if (t == TYPE_PILL_L) return 0x04;
+  if (t == TYPE_PILL_R) return 0x05;
+  if (t == TYPE_PILL_T) return 0x06;
+  if (t == TYPE_PILL_B) return 0x07;
+  return 0x08;
+}
+
 void write_cell_vram_now(uint8_t gx, uint8_t gy) {
   uint8_t cell = board[gy * BOARD_W + gx];
   uint8_t ntx = BOARD_ORIGIN_X + gx;
@@ -91,7 +102,7 @@ void write_cell_vram_now(uint8_t gx, uint8_t gy) {
   uint8_t attr_i = ((nty >> 2) << 3) + (ntx >> 2);
   uint8_t shift  = ((nty & 2) << 1) + (ntx & 2);
   uint8_t tile   = (cell == CELL_EMPTY) ? TILE_EMPTY :
-                   ((cell & TYPE_MASK) == TYPE_VIRUS) ? TILE_VIRUS : 0x4F;
+                   get_cell_tile(cell);
 
   attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | ((cell & COLOR_MASK) << shift);
   vram_adr(NTADR_A(ntx, nty));
@@ -113,7 +124,7 @@ uint8_t flush_dirty_vram(void) {
       attr_i = ((nty >> 2) << 3) + (ntx >> 2);
       shift  = ((nty & 2) << 1) + (ntx & 2);
       tile   = (cell == CELL_EMPTY) ? TILE_EMPTY :
-               ((cell & TYPE_MASK) == TYPE_VIRUS) ? TILE_VIRUS : 0x4F;
+               get_cell_tile(cell);
 
       attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | ((cell & COLOR_MASK) << shift);
       vram_buf_put(NTADR_A(ntx, nty), tile);
@@ -514,6 +525,7 @@ void main(void) {
   pal_all(palette);
   pal_bright(4);
   bank_spr(1);
+  bank_bg(1);
   init_title_screen();
 
   while (1) {
