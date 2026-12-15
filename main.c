@@ -333,6 +333,11 @@ uint8_t apply_cascade_step(void) {
   }
   return moved;
 }
+void queue_hud_vram(void) {
+  vram_buf_put(NTADR_A(22, 12), '0' + (virus_count / 10));
+  vram_buf_put(NTADR_A(23, 12), '0' + (virus_count % 10));
+}
+
 void init_game_screen(void);
 
 void spawn_capsule(void) {
@@ -371,6 +376,18 @@ void init_game_screen(void) {
   }
   vram_adr(NTADR_A(BOARD_ORIGIN_X - 1, BOARD_ORIGIN_Y + BOARD_H));
   for (x = 0; x < BOARD_W + 2; ++x) vram_put(TILE_WALL);
+
+  vram_adr(NTADR_A(22, 8));
+  vram_write("STAGE", 5);
+  vram_adr(NTADR_A(22, 9));
+  vram_put('0' + (stage_num / 10));
+  vram_put('0' + (stage_num % 10));
+
+  vram_adr(NTADR_A(22, 11));
+  vram_write("SKULLS", 6);
+  vram_adr(NTADR_A(22, 12));
+  vram_put('0' + (virus_count / 10));
+  vram_put('0' + (virus_count % 10));
 
   for (y = 0; y < BOARD_H; ++y) {
     for (x = 0; x < BOARD_W; ++x) {
@@ -448,6 +465,7 @@ void update_game_screen(void) {
     if (state_timer > 0) state_timer--;
     else {
       execute_clear();
+      queue_hud_vram();
       if (virus_count == 0) { set_vram_update(NULL); stage_num++; init_game_screen(); return; }
       play_phase = PHASE_CASCADE;
       state_timer = 6;
