@@ -41,6 +41,7 @@
 
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count;
+uint8_t next_c1, next_c2;
 uint8_t pad_curr, pad_prev, pad_trig;
 
 uint8_t board[BOARD_W * BOARD_H];
@@ -96,6 +97,22 @@ uint8_t get_cell_tile(uint8_t cell) {
   return 0x08;
 }
 
+uint8_t get_quadrant_color(uint8_t ntx, uint8_t nty) {
+  uint8_t bx = (ntx & ~1) - BOARD_ORIGIN_X;
+  uint8_t by = (nty & ~1) - BOARD_ORIGIN_Y;
+  uint8_t dx, dy, gx, gy, c;
+  for (dy = 0; dy < 2; ++dy) {
+    for (dx = 0; dx < 2; ++dx) {
+      gx = bx + dx; gy = by + dy;
+      if (gx < BOARD_W && gy < BOARD_H) {
+        c = board[gy * BOARD_W + gx] & COLOR_MASK;
+        if (c != 0) return c;
+      }
+    }
+  }
+  return 0;
+}
+
 void write_cell_vram_now(uint8_t gx, uint8_t gy) {
   uint8_t cell = board[gy * BOARD_W + gx];
   uint8_t ntx = BOARD_ORIGIN_X + gx;
@@ -105,7 +122,7 @@ void write_cell_vram_now(uint8_t gx, uint8_t gy) {
   uint8_t tile   = (cell == CELL_EMPTY) ? TILE_EMPTY :
                    get_cell_tile(cell);
 
-  attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | ((cell & COLOR_MASK) << shift);
+  attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | (get_quadrant_color(ntx, nty) << shift);
   vram_adr(NTADR_A(ntx, nty));
   vram_put(tile);
   vram_adr(0x23C0 + attr_i);
@@ -127,7 +144,7 @@ uint8_t flush_dirty_vram(void) {
       tile   = (cell == CELL_EMPTY) ? TILE_EMPTY :
                get_cell_tile(cell);
 
-      attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | ((cell & COLOR_MASK) << shift);
+      attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | (get_quadrant_color(ntx, nty) << shift);
       vram_buf_put(NTADR_A(ntx, nty), tile);
       vram_buf_put(0x23C0 + attr_i, attr_shadow[attr_i]);
       sent++;
@@ -343,8 +360,10 @@ void init_game_screen(void);
 
 void spawn_capsule(void) {
   cap.x = 3; cap.y = 0; cap.rot = 0;
-  cap.color1 = (rand8() % 3) + 1;
-  cap.color2 = (rand8() % 3) + 1;
+  cap.color1 = next_c1;
+  cap.color2 = next_c2;
+  next_c1 = (rand8() % 3) + 1;
+  next_c2 = (rand8() % 3) + 1;
   cap.drop_timer = 0;
   play_phase = PHASE_FALLING;
 
@@ -377,6 +396,10 @@ void init_game_screen(void) {
   vram_adr(NTADR_A(BOARD_ORIGIN_X - 1, BOARD_ORIGIN_Y + BOARD_H));
   for (x = 0; x < BOARD_W + 2; ++x) vram_put(TILE_WALL);
 
+  next_c1 = (rand8() % 3) + 1;
+  next_c2 = (rand8() % 3) + 1;
+  vram_adr(NTADR_A(22, 4));
+  vram_write("NEXT", 4);
   vram_adr(NTADR_A(22, 8));
   vram_write("STAGE", 5);
   vram_adr(NTADR_A(22, 9));
@@ -407,6 +430,8 @@ void draw_active_capsule(void) {
   get_second_offset(cap.rot, &dx, &dy);
 
   oam_clear();
+  sprid = oam_spr(176, 39, 0x04, next_c1, sprid);
+  sprid = oam_spr(184, 39, 0x05, next_c2, sprid);
   if (play_phase != PHASE_FALLING) return;
 
   sx1 = (BOARD_ORIGIN_X + cap.x) * 8;
