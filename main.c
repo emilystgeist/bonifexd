@@ -470,6 +470,26 @@ void update_gameover_screen(void) {
   }
 }
 
+void init_gameover_screen(void) {
+  ppu_off();
+  oam_clear();
+  vram_adr(NTADR_A(0, 0));
+  vram_fill(TILE_EMPTY, 1024);
+  vram_adr(NTADR_A(8, 12));
+  vram_write("YOU DONE GOOFED", 15);
+  vram_adr(NTADR_A(10, 16));
+  vram_write("PRESS START", 11);
+  game_state = STATE_GAMEOVER;
+  ppu_on_all();
+}
+
+void update_gameover_screen(void) {
+  if (pad_trig & (PAD_START | PAD_A)) {
+    stage_num = 1;
+    game_state = STATE_GAME;
+  }
+}
+
 void main(void) {
   pal_all(palette);
   pal_bright(4);
