@@ -7,7 +7,9 @@
 #define STATE_TITLE    0
 #define STATE_CREDITS  1
 #define STATE_GAME     2
-#define STATE_GAMEOVER 3
+#define STATE_GAMEOVER    3
+#define STATE_STAGE_CLEAR 4
+#define STATE_VICTORY     5
 
 #define PHASE_FALLING 0
 #define PHASE_CLEAR   1
@@ -421,7 +423,11 @@ void update_game_screen(void) {
     if (state_timer > 0) state_timer--;
     else {
       execute_clear(); queue_hud_vram();
-      if (virus_count == 0) { set_vram_update(NULL); stage_num++; init_game_screen(); return; }
+      if (virus_count == 0) {
+        set_vram_update(NULL);
+        game_state = (stage_num >= 6) ? STATE_VICTORY : STATE_STAGE_CLEAR;
+        return;
+      }
       play_phase = PHASE_CASCADE; state_timer = 6;
     }
   } else if (play_phase == PHASE_CASCADE) {
@@ -445,6 +451,61 @@ void update_gameover_screen(void) {
   if (pad_trig & (PAD_START | PAD_A)) { stage_num = 1; game_state = STATE_GAME; }
 }
 
+void init_stageclear_screen(void) {
+  uint8_t x, y;
+  ppu_off(); oam_clear();
+  for (y = 0; y < 30; ++y) {
+    vram_adr(NTADR_A(0, y));
+    for (x = 0; x < 32; ++x) vram_put(((x + y) & 1) ? TILE_BRICK_A : TILE_BRICK_B);
+  }
+  for (y = 8; y <= 19; ++y) {
+    vram_adr(NTADR_A(6, y));
+    for (x = 0; x < 20; ++x) vram_put(TILE_EMPTY);
+  }
+  vram_adr(NTADR_A(9, 10));  vram_write("STAGE 0", 7); vram_put('0' + stage_num); vram_write(" CLEAR!", 7);
+  vram_adr(NTADR_A(10, 17)); vram_write("GET READY...", 12);
+  vram_adr(NTADR_A(15, 13)); vram_put(0x10); vram_put(0x11);
+  vram_adr(NTADR_A(15, 14)); vram_put(0x12); vram_put(0x13);
+  state_timer = 180; game_state = STATE_STAGE_CLEAR; ppu_on_all();
+}
+
+void update_stageclear_screen(void) {
+  uint8_t sprid = 0, flame = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
+  oam_clear();
+  sprid = oam_spr(96, 95, flame, 3, sprid); sprid = oam_spr(96, 103, TILE_CANDLE, 0, sprid);
+  sprid = oam_spr(152, 95, flame, 3, sprid); sprid = oam_spr(152, 103, TILE_CANDLE, 0, sprid);
+  if (state_timer > 0) state_timer--;
+  if (state_timer == 0 || (pad_trig & (PAD_START | PAD_A))) { stage_num++; game_state = STATE_GAME; }
+}
+
+void init_victory_screen(void) {
+  uint8_t x, y;
+  ppu_off(); oam_clear();
+  for (y = 0; y < 30; ++y) {
+    vram_adr(NTADR_A(0, y));
+    for (x = 0; x < 32; ++x) vram_put(((x + y) & 1) ? TILE_BRICK_A : TILE_BRICK_B);
+  }
+  for (y = 9; y <= 17; ++y) {
+    vram_adr(NTADR_A(5, y));
+    for (x = 0; x < 22; ++x) vram_put(TILE_EMPTY);
+  }
+  vram_adr(NTADR_A(8, 11));  vram_write("CONGRAGULATIONS", 15);
+  vram_adr(NTADR_A(8, 13));  vram_write("YOU HAVE ESCAPED", 16);
+  vram_adr(NTADR_A(10, 16)); vram_write("PRESS START", 11);
+  game_state = STATE_VICTORY; ppu_on_all();
+}
+
+void update_victory_screen(void) {
+  uint8_t i, idx_x, idx_y, sprid = 0, cx, cy, flame = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
+  oam_clear();
+  for (i = 0; i < 6; ++i) {
+    idx_y = ((frame_cnt >> 1) + (i * 5)) & 31; idx_x = (idx_y + 8) & 31;
+    cx = 124 + sin_tbl[idx_x] + (sin_tbl[idx_x] >> 1); cy = 108 + sin_tbl[idx_y];
+    sprid = oam_spr(cx, cy - 8, flame, 3, sprid); sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
+  }
+  if (pad_trig & (PAD_START | PAD_A)) game_state = STATE_TITLE;
+}
+
 void main(void) {
   pal_all(palette); pal_bright(4); bank_spr(1); bank_bg(1);
   init_title_screen();
@@ -453,7 +514,13 @@ void main(void) {
     pad_prev = pad_curr; pad_curr = pad_poll(0); pad_trig = pad_curr & ~pad_prev;
     if (game_state == STATE_TITLE) { update_title_screen(); if (game_state == STATE_CREDITS) init_credits_screen(); }
     else if (game_state == STATE_CREDITS) { update_credits_screen(); if (game_state == STATE_GAME) init_game_screen(); }
-    else if (game_state == STATE_GAME) { update_game_screen(); if (game_state == STATE_GAMEOVER) init_gameover_screen(); }
+    else if (game_state == STATE_GAME) {
+      update_game_screen();
+      if (game_state == STATE_GAMEOVER) init_gameover_screen();
+      else if (game_state == STATE_STAGE_CLEAR) init_stageclear_screen();
+      else if (game_state == STATE_VICTORY) init_victory_screen();
+    } else if (game_state == STATE_STAGE_CLEAR) { update_stageclear_screen(); if (game_state == STATE_GAME) init_game_screen(); }
+    else if (game_state == STATE_VICTORY) { update_victory_screen(); if (game_state == STATE_TITLE) init_title_screen(); }
     else { update_gameover_screen(); if (game_state == STATE_GAME) init_game_screen(); }
   }
 }
