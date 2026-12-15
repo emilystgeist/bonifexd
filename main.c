@@ -40,7 +40,8 @@
 #define TILE_FLAME_B 0x0D
 
 uint8_t game_state, play_phase, frame_cnt, state_timer;
-uint8_t stage_num, virus_count, next_c1, next_c2;
+uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult;
+uint16_t score;
 uint8_t pad_curr, pad_prev, pad_trig;
 
 uint8_t board[BOARD_W * BOARD_H];
@@ -167,7 +168,7 @@ void update_title_screen(void) {
     sprid = oam_spr(cx, cy - 8, flame_tile, 3, sprid);
     sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
   }
-  if (pad_trig & PAD_START) { set_vram_update(NULL); srand(frame_cnt); stage_num = 1; game_state = STATE_CREDITS; }
+  if (pad_trig & PAD_START) { set_vram_update(NULL); srand(frame_cnt); stage_num = 1; score = 0; game_state = STATE_CREDITS; }
 }
 
 void init_credits_screen(void) {
@@ -263,7 +264,7 @@ void execute_clear(void) {
   for (i = 0; i < BOARD_W * BOARD_H; ++i) {
     if (clear_mask[i]) {
       type = board[i] & TYPE_MASK;
-      if (type == TYPE_VIRUS && virus_count > 0) virus_count--;
+      if (type == TYPE_VIRUS) { if (virus_count > 0) virus_count--; score += (10 * combo_mult); } else { score += (2 * combo_mult); }
       if (type == TYPE_PILL_L && (i & 7) < 7 && !clear_mask[i + 1]) board[i + 1] = TYPE_SINGLE | (board[i + 1] & COLOR_MASK);
       else if (type == TYPE_PILL_R && (i & 7) > 0 && !clear_mask[i - 1]) board[i - 1] = TYPE_SINGLE | (board[i - 1] & COLOR_MASK);
       else if (type == TYPE_PILL_T && i < 88 && !clear_mask[i + 8]) board[i + 8] = TYPE_SINGLE | (board[i + 8] & COLOR_MASK);
@@ -351,8 +352,30 @@ void update_sfx(void) {
 
 
 void queue_hud_vram(void) {
+  uint16_t s = score;
+  uint8_t d4 = 0, d3 = 0, d2 = 0, d1 = 0;
+  while (s >= 10000) { s -= 10000; d4++; }
+  while (s >= 1000)  { s -= 1000;  d3++; }
+  while (s >= 100)   { s -= 100;   d2++; }
+  while (s >= 10)    { s -= 10;    d1++; }
+
   vram_buf_put(NTADR_A(24, 13), '0' + (virus_count / 10));
   vram_buf_put(NTADR_A(25, 13), '0' + (virus_count % 10));
+
+  vram_buf_put(NTADR_A(24, 16), '0' + d4);
+  vram_buf_put(NTADR_A(25, 16), '0' + d3);
+  vram_buf_put(NTADR_A(26, 16), '0' + d2);
+  vram_buf_put(NTADR_A(27, 16), '0' + d1);
+  vram_buf_put(NTADR_A(28, 16), '0' + (uint8_t)s);
+  vram_buf_put(NTADR_A(29, 16), '0');
+
+  if (combo_mult > 1) {
+    vram_buf_put(NTADR_A(24, 18), 'x');
+    vram_buf_put(NTADR_A(25, 18), '0' + combo_mult);
+  } else {
+    vram_buf_put(NTADR_A(24, 18), ' ');
+    vram_buf_put(NTADR_A(25, 18), ' ');
+  }
 }
 
 void init_game_screen(void);
@@ -361,7 +384,7 @@ void spawn_capsule(void) {
   cap.x = 3; cap.y = 0; cap.rot = 0;
   cap.color1 = next_c1; cap.color2 = next_c2;
   next_c1 = (rand8() % 3) + 1; next_c2 = (rand8() % 3) + 1;
-  cap.drop_timer = 0; play_phase = PHASE_FALLING;
+  cap.drop_timer = 0; play_phase = PHASE_FALLING; combo_mult = 1;
   if (!can_place_capsule(cap.x, cap.y, cap.rot)) { play_sfx(SFX_GAMEOVER); set_vram_update(NULL); game_state = STATE_GAMEOVER; }
 }
 
@@ -387,6 +410,8 @@ void init_game_screen(void) {
   vram_adr(NTADR_A(24, 10)); vram_put('0' + (stage_num / 10)); vram_put('0' + (stage_num % 10));
   vram_adr(NTADR_A(24, 12)); vram_write("SKULLS", 6);
   vram_adr(NTADR_A(24, 13)); vram_put('0' + (virus_count / 10)); vram_put('0' + (virus_count % 10));
+  vram_adr(NTADR_A(24, 15)); vram_write("SCORE", 5);
+  vram_adr(NTADR_A(24, 16)); vram_write("000000", 6);
 
   for (y = 0; y < BOARD_H; ++y) {
     for (x = 0; x < BOARD_W; ++x) {
@@ -490,7 +515,7 @@ void update_game_screen(void) {
   } else if (play_phase == PHASE_CASCADE) {
     if (state_timer > 0) state_timer--;
     else if (apply_cascade_step()) state_timer = 6;
-    else if (find_matches()) { play_sfx(SFX_CLEAR); play_phase = PHASE_CLEAR; state_timer = 14; }
+    else if (find_matches()) { if (combo_mult < 8) combo_mult <<= 1; play_sfx(SFX_CLEAR); play_phase = PHASE_CLEAR; state_timer = 14; }
     else spawn_capsule();
   }
   draw_active_capsule();
@@ -505,7 +530,7 @@ void init_gameover_screen(void) {
 }
 
 void update_gameover_screen(void) {
-  if (pad_trig & (PAD_START | PAD_A)) { stage_num = 1; game_state = STATE_GAME; }
+  if (pad_trig & (PAD_START | PAD_A)) { stage_num = 1; score = 0; game_state = STATE_GAME; }
 }
 
 void init_stageclear_screen(void) {
