@@ -29,6 +29,7 @@
 #define TYPE_PILL_B  0x14
 #define TYPE_SINGLE  0x18
 #define COLOR_MASK   0x03
+#define COLOR_FLAME  0x04
 #define TYPE_MASK    0x1C
 
 #define TILE_EMPTY   0x00
@@ -40,7 +41,7 @@
 #define TILE_FLAME_B 0x0D
 
 uint8_t game_state, play_phase, frame_cnt, state_timer;
-uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult;
+uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint16_t score;
 uint8_t pad_curr, pad_prev, pad_trig;
 
@@ -168,7 +169,7 @@ void update_title_screen(void) {
     sprid = oam_spr(cx, cy - 8, flame_tile, 3, sprid);
     sprid = oam_spr(cx, cy, TILE_CANDLE, 0, sprid);
   }
-  if (pad_trig & PAD_START) { set_vram_update(NULL); srand(frame_cnt); stage_num = 1; score = 0; game_state = STATE_CREDITS; }
+  if (pad_trig & PAD_START) { set_vram_update(NULL); srand(frame_cnt); stage_num = 1; score = 0; soul_charge = 0; game_state = STATE_CREDITS; }
 }
 
 void init_credits_screen(void) {
@@ -264,7 +265,7 @@ void execute_clear(void) {
   for (i = 0; i < BOARD_W * BOARD_H; ++i) {
     if (clear_mask[i]) {
       type = board[i] & TYPE_MASK;
-      if (type == TYPE_VIRUS) { if (virus_count > 0) virus_count--; score += (10 * combo_mult); } else { score += (2 * combo_mult); }
+      if (type == TYPE_VIRUS) { if (virus_count > 0) virus_count--; if (soul_charge < 4) soul_charge++; score += (10 * combo_mult); } else { score += (2 * combo_mult); }
       if (type == TYPE_PILL_L && (i & 7) < 7 && !clear_mask[i + 1]) board[i + 1] = TYPE_SINGLE | (board[i + 1] & COLOR_MASK);
       else if (type == TYPE_PILL_R && (i & 7) > 0 && !clear_mask[i - 1]) board[i - 1] = TYPE_SINGLE | (board[i - 1] & COLOR_MASK);
       else if (type == TYPE_PILL_T && i < 88 && !clear_mask[i + 8]) board[i + 8] = TYPE_SINGLE | (board[i + 8] & COLOR_MASK);
@@ -368,6 +369,7 @@ void queue_hud_vram(void) {
   vram_buf_put(NTADR_A(27, 16), '0' + d1);
   vram_buf_put(NTADR_A(28, 16), '0' + (uint8_t)s);
   vram_buf_put(NTADR_A(29, 16), '0');
+  vram_buf_put(NTADR_A(24, 19), '0' + soul_charge);
 
   if (combo_mult > 1) {
     vram_buf_put(NTADR_A(24, 18), 'x');
@@ -383,7 +385,9 @@ void init_game_screen(void);
 void spawn_capsule(void) {
   cap.x = 3; cap.y = 0; cap.rot = 0;
   cap.color1 = next_c1; cap.color2 = next_c2;
-  next_c1 = (rand8() % 3) + 1; next_c2 = (rand8() % 3) + 1;
+  if (soul_charge >= 4) { next_c1 = COLOR_FLAME; soul_charge = 0; }
+  else { next_c1 = (rand8() % 3) + 1; }
+  next_c2 = (rand8() % 3) + 1;
   cap.drop_timer = 0; play_phase = PHASE_FALLING; combo_mult = 1;
   if (!can_place_capsule(cap.x, cap.y, cap.rot)) { play_sfx(SFX_GAMEOVER); set_vram_update(NULL); game_state = STATE_GAMEOVER; }
 }
@@ -418,7 +422,9 @@ void init_game_screen(void) {
   vram_adr(NTADR_A(BOARD_ORIGIN_X - 1, BOARD_ORIGIN_Y + 24));
   for (x = 0; x < 18; ++x) vram_put(TILE_WALL);
 
-  next_c1 = (rand8() % 3) + 1; next_c2 = (rand8() % 3) + 1;
+  if (soul_charge >= 4) { next_c1 = COLOR_FLAME; soul_charge = 0; }
+  else { next_c1 = (rand8() % 3) + 1; }
+  next_c2 = (rand8() % 3) + 1;
   vram_adr(NTADR_A(24, 4));  vram_write("NEXT", 4);
   vram_adr(NTADR_A(24, 9));  vram_write("STAGE", 5);
   vram_adr(NTADR_A(24, 10)); vram_put('0' + (stage_num / 10)); vram_put('0' + (stage_num % 10));
@@ -426,6 +432,8 @@ void init_game_screen(void) {
   vram_adr(NTADR_A(24, 13)); vram_put('0' + (virus_count / 10)); vram_put('0' + (virus_count % 10));
   vram_adr(NTADR_A(24, 15)); vram_write("SCORE", 5);
   vram_adr(NTADR_A(24, 16)); vram_write("000000", 6);
+  vram_adr(NTADR_A(24, 18)); vram_write("SOUL", 4);
+  vram_adr(NTADR_A(24, 19)); vram_write("0/4", 3);
 
   for (y = 0; y < BOARD_H; ++y) {
     for (x = 0; x < BOARD_W; ++x) {
@@ -446,13 +454,16 @@ void draw_active_capsule(void) {
   int8_t dx, dy; uint8_t sx1, sy1, sx2, sy2, sprid = 0;
   get_second_offset(cap.rot, &dx, &dy);
   oam_clear();
-  sprid = draw_meta_spr(192, 47, 0x18, next_c1, sprid);
+  uint8_t flm = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
+  if (next_c1 == COLOR_FLAME) sprid = oam_spr(196, 51, flm, 3, sprid);
+  else sprid = draw_meta_spr(192, 47, 0x18, next_c1, sprid);
   sprid = draw_meta_spr(208, 47, 0x18, next_c2, sprid);
   if (play_phase != PHASE_FALLING) return;
 
   sx1 = (BOARD_ORIGIN_X + (cap.x << 1)) * 8;
   sy1 = (BOARD_ORIGIN_Y + (cap.y << 1)) * 8 - 1;
-  sprid = draw_meta_spr(sx1, sy1, 0x18, cap.color1, sprid);
+  if (cap.color1 == COLOR_FLAME) sprid = oam_spr(sx1 + 4, sy1 + 4, flm, 3, sprid);
+  else sprid = draw_meta_spr(sx1, sy1, 0x18, cap.color1, sprid);
 
   if ((int8_t)cap.y + dy >= 0) {
     sx2 = (BOARD_ORIGIN_X + ((cap.x + dx) << 1)) * 8;
@@ -471,8 +482,20 @@ void lock_capsule(void) {
   else                   { board[i1] = TYPE_PILL_T | cap.color1; board[i2] = TYPE_PILL_B | cap.color2; }
   dirty_mask[i1] = 1;
   if ((int8_t)cap.y + dy >= 0) dirty_mask[i2] = 1;
-  if (find_matches()) { play_sfx(SFX_CLEAR); play_phase = PHASE_CLEAR; state_timer = 14; }
-  else { play_sfx(SFX_LOCK); spawn_capsule(); }
+  if (cap.color1 == COLOR_FLAME) {
+    uint8_t m = find_matches();
+    if (!m) { uint8_t k; for (k = 0; k < BOARD_W * BOARD_H; ++k) clear_mask[k] = 0; }
+    clear_mask[i1] = 1;
+    if (cap.x > 0) clear_mask[i1 - 1] = 1;
+    if (cap.x < 7) clear_mask[i1 + 1] = 1;
+    if (cap.y > 0) clear_mask[i1 - 8] = 1;
+    if (cap.y < 11) clear_mask[i1 + 8] = 1;
+    play_sfx(SFX_CLEAR); play_phase = PHASE_CLEAR; state_timer = 14;
+  } else if (find_matches()) {
+    play_sfx(SFX_CLEAR); play_phase = PHASE_CLEAR; state_timer = 14;
+  } else {
+    play_sfx(SFX_LOCK); spawn_capsule();
+  }
 }
 
 void update_skull_anim(void) {
@@ -558,7 +581,7 @@ void init_gameover_screen(void) {
 }
 
 void update_gameover_screen(void) {
-  if (pad_trig & (PAD_START | PAD_A)) { stage_num = 1; score = 0; game_state = STATE_GAME; }
+  if (pad_trig & (PAD_START | PAD_A)) { stage_num = 1; score = 0; soul_charge = 0; game_state = STATE_GAME; }
 }
 
 void init_stageclear_screen(void) {
