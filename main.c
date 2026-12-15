@@ -396,7 +396,7 @@ void init_game_screen(void) {
 
   ppu_off(); oam_clear();
   vram_adr(NTADR_A(0, 0)); vram_fill(TILE_EMPTY, 1024);
-  for (y = BOARD_ORIGIN_Y; y < 30; ++y) {
+  for (y = 0; y < 30; ++y) {
     vram_adr(NTADR_A(0, y));
     for (x = 0; x < 32; ++x) vram_put(((x + y) & 1) ? TILE_BRICK_A : TILE_BRICK_B);
   }
