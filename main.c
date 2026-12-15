@@ -408,7 +408,7 @@ void init_game_screen(void) {
     vram_adr(NTADR_A(BOARD_ORIGIN_X - 1, y));
     for (x = 0; x < 18; ++x) vram_put(TILE_EMPTY);
   }
-  for (y = 3; y <= 19; ++y) {
+  for (y = 3; y <= 21; ++y) {
     vram_adr(NTADR_A(23, y));
     for (x = 0; x < 8; ++x) vram_put(TILE_EMPTY);
   }
@@ -432,7 +432,7 @@ void init_game_screen(void) {
   vram_adr(NTADR_A(24, 13)); vram_put('0' + (virus_count / 10)); vram_put('0' + (virus_count % 10));
   vram_adr(NTADR_A(24, 15)); vram_write("SCORE", 5);
   vram_adr(NTADR_A(24, 16)); vram_write("000000", 6);
-  vram_adr(NTADR_A(24, 20)); vram_write("SOUL", 4);
+  vram_adr(NTADR_A(24, 18)); vram_write("SOUL", 4);
   vram_adr(NTADR_A(24, 19)); vram_write("0/4", 3);
 
   for (y = 0; y < BOARD_H; ++y) {
