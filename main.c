@@ -202,7 +202,7 @@ void init_credits_screen(void) {
   vram_write("OF WHOM, I CAN SAY,", 18);
 
   vram_adr(NTADR_A(4, 11));
-  vram_write("(folgers voice)", 16);
+  vram_write("(FOLGERS VOICE)", 16);
 
   vram_adr(NTADR_A(2, 13));
   vram_write("YOU'RE MY PRESENT THIS YEAR", 28);
@@ -477,46 +477,6 @@ void update_game_screen(void) {
     else spawn_capsule();
   }
   draw_active_capsule();
-}
-
-void init_gameover_screen(void) {
-  ppu_off();
-  oam_clear();
-  vram_adr(NTADR_A(0, 0));
-  vram_fill(TILE_EMPTY, 1024);
-  vram_adr(NTADR_A(8, 12));
-  vram_write("YOU DONE GOOFED", 15);
-  vram_adr(NTADR_A(10, 16));
-  vram_write("PRESS START", 11);
-  game_state = STATE_GAMEOVER;
-  ppu_on_all();
-}
-
-void update_gameover_screen(void) {
-  if (pad_trig & (PAD_START | PAD_A)) {
-    stage_num = 1;
-    game_state = STATE_GAME;
-  }
-}
-
-void init_gameover_screen(void) {
-  ppu_off();
-  oam_clear();
-  vram_adr(NTADR_A(0, 0));
-  vram_fill(TILE_EMPTY, 1024);
-  vram_adr(NTADR_A(8, 12));
-  vram_write("YOU DONE GOOFED", 15);
-  vram_adr(NTADR_A(10, 16));
-  vram_write("PRESS START", 11);
-  game_state = STATE_GAMEOVER;
-  ppu_on_all();
-}
-
-void update_gameover_screen(void) {
-  if (pad_trig & (PAD_START | PAD_A)) {
-    stage_num = 1;
-    game_state = STATE_GAME;
-  }
 }
 
 void init_gameover_screen(void) {
