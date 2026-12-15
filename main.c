@@ -587,7 +587,9 @@ const uint16_t note_tbl[] = {
   179,  // 10: Bb4
   160,  // 11: C5
   142,  // 12: D5
-  134   // 13: Eb5
+  134,  // 13: Eb5
+  112,  // 14: F#5
+  106   // 15: G5
 };
 
 // [lead_note, bass_note, duration_frames] (14 frames = 1 eighth-note at ~142 BPM waltz)
@@ -599,7 +601,17 @@ const uint8_t danse_seq[] = {
   8,1,14, 10,2,14, 12,2,14, 11,1,14, 10,2,14, 9,2,14,
   8,1,14,  7,2,14,  8,2,14,  9,1,28,  4,2,14,
   8,1,14, 10,2,14, 12,2,14, 13,3,14, 12,3,14, 11,3,14,
-  10,1,14, 9,2,14,  7,2,14,  8,1,42
+  10,1,14, 9,2,14,  7,2,14,  8,1,42,
+  // B-section: rattling xylophone skeleton dance
+  12,1,7, 10,0,7, 8,2,7, 5,0,7, 8,2,7, 10,0,7,
+  12,1,7, 13,0,7, 12,2,7, 10,0,7, 9,2,7, 7,0,7,
+  8,1,7, 10,0,7, 12,2,7, 15,0,14, 14,2,7, 15,0,7,
+  12,1,14, 10,2,14, 8,2,28,
+  // Second half of skeleton dance answering phrase
+  15,1,7, 13,0,7, 12,2,7, 10,0,7, 12,2,7, 13,0,7,
+  15,1,7, 14,0,7, 15,2,7, 12,0,7, 10,2,7, 9,0,7,
+  10,1,7, 9,0,7, 8,2,7, 7,0,7, 9,2,7, 7,0,7,
+  8,1,42
 };
 
 uint8_t mus_pos, mus_timer, mus_env;
@@ -638,7 +650,8 @@ void update_music(void) {
     }
   }
   // Gentle staccato decay on Pulse 1 lead
-  APU_PL1_VOL = 0x70 | (mus_env > 2 ? mus_env-- : mus_env);
+  if (mus_env > 0) mus_env--;
+  APU_PL1_VOL = 0x70 | mus_env;
 }
 
 void main(void) {
