@@ -372,11 +372,11 @@ void queue_hud_vram(void) {
   vram_buf_put(NTADR_A(24, 19), '0' + soul_charge);
 
   if (combo_mult > 1) {
-    vram_buf_put(NTADR_A(24, 18), 'x');
-    vram_buf_put(NTADR_A(25, 18), '0' + combo_mult);
+    vram_buf_put(NTADR_A(24, 20), 'x');
+    vram_buf_put(NTADR_A(25, 20), '0' + combo_mult);
   } else {
-    vram_buf_put(NTADR_A(24, 18), ' ');
-    vram_buf_put(NTADR_A(25, 18), ' ');
+    vram_buf_put(NTADR_A(24, 20), ' ');
+    vram_buf_put(NTADR_A(25, 20), ' ');
   }
 }
 
@@ -432,7 +432,7 @@ void init_game_screen(void) {
   vram_adr(NTADR_A(24, 13)); vram_put('0' + (virus_count / 10)); vram_put('0' + (virus_count % 10));
   vram_adr(NTADR_A(24, 15)); vram_write("SCORE", 5);
   vram_adr(NTADR_A(24, 16)); vram_write("000000", 6);
-  vram_adr(NTADR_A(24, 18)); vram_write("SOUL", 4);
+  vram_adr(NTADR_A(24, 20)); vram_write("SOUL", 4);
   vram_adr(NTADR_A(24, 19)); vram_write("0/4", 3);
 
   for (y = 0; y < BOARD_H; ++y) {
