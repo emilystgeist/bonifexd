@@ -451,10 +451,10 @@ uint8_t draw_meta_spr(uint8_t px, uint8_t py, uint8_t base, uint8_t pal, uint8_t
 }
 
 void draw_active_capsule(void) {
-  int8_t dx, dy; uint8_t sx1, sy1, sx2, sy2, sprid = 0;
+  int8_t dx, dy; uint8_t sx1, sy1, sx2, sy2, sprid = 0, flm;
   get_second_offset(cap.rot, &dx, &dy);
   oam_clear();
-  uint8_t flm = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
+  flm = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
   if (next_c1 == COLOR_FLAME) sprid = oam_spr(196, 51, flm, 3, sprid);
   else sprid = draw_meta_spr(192, 47, 0x18, next_c1, sprid);
   sprid = draw_meta_spr(208, 47, 0x18, next_c2, sprid);
