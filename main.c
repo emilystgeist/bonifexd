@@ -624,7 +624,8 @@ void init_victory_screen(void) {
   }
   vram_adr(NTADR_A(8, 10));  vram_write("CONGRAGULATIONS", 15);
   vram_adr(NTADR_A(8, 12));  vram_write("YOU HAVE ESCAPED", 16);
-  draw_score_at(10, 15);
+  vram_adr(NTADR_A(8, 14));  vram_write("BONIFEX DUNGEON", 16);
+  draw_score_at(10, 16);
   vram_adr(NTADR_A(10, 18)); vram_write("PRESS START", 11);
   game_state = STATE_VICTORY; ppu_on_all();
 }
