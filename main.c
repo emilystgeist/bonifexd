@@ -44,6 +44,7 @@
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint8_t game_speed = 1;
+uint8_t paused = 0;
 uint8_t hand_sec, hand_ticks, hand_col, hand_anim, hand_msg_timer;
 const char *hand_msg;
 const uint8_t speed_delays[3] = { 38, 22, 11 };
@@ -643,6 +644,22 @@ void trigger_skeleton_hand(void) {
 
 void update_game_screen(void) {
   vram_buf_reset();
+  if (pad_trig & PAD_START) {
+    uint8_t k;
+    const char *pmsg;
+    paused ^= 1;
+    pmsg = paused ? "- PAUSED -  " : "            ";
+    for (k = 0; k < 12; ++k) vram_buf_put(NTADR_A(8 + k, 2), pmsg[k]);
+    if (paused) {
+      oam_clear();
+      (*(volatile uint8_t*)0x4015) = 0x00;
+    } else {
+      (*(volatile uint8_t*)0x4015) = 0x0F;
+      play_sfx(SFX_ROTATE);
+    }
+    return;
+  }
+  if (paused) return;
   if (flush_dirty_vram()) { draw_active_capsule(); return; }
   update_skull_anim();
 
@@ -777,7 +794,7 @@ void main(void) {
   init_music();
   init_title_screen();
   while (1) {
-    ppu_wait_nmi(); frame_cnt++; update_music(); update_sfx();
+    ppu_wait_nmi(); frame_cnt++; if (!paused) { update_music(); update_sfx(); }
     pad_prev = pad_curr; pad_curr = pad_poll(0); pad_trig = pad_curr & ~pad_prev;
     if (game_state == STATE_TITLE) { update_title_screen(); if (game_state == STATE_CREDITS) init_credits_screen(); }
     else if (game_state == STATE_CREDITS) { update_credits_screen(); if (game_state == STATE_GAME) init_game_screen(); }
