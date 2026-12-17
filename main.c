@@ -351,7 +351,7 @@ void spawn_viruses(uint8_t target) {
   uint8_t placed = 0, tries = 0, gx, gy, col, idx;
   virus_count = 0;
   while (placed < target && tries < 250) {
-    tries++; gx = rand8() & 7; gy = 4 + (rand8() & 7); // Rows 4..11
+    tries++; gx = rand8() & 7; gy = (stage_num <= 3 ? 6 : 5) + (rand8() % (stage_num <= 3 ? 6 : 7));
     idx = gy * BOARD_W + gx;
     if (board[idx] != CELL_EMPTY) continue;
     col = (rand8() % 3) + 1;
