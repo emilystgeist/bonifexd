@@ -661,6 +661,13 @@ void update_game_screen(void) {
     return;
   }
   if (paused) return;
+  if (pad_trig & PAD_SELECT) {
+    uint8_t next_s = (cur_song + 1) % 3;
+    select_song(next_s);
+    play_sfx(SFX_ROTATE);
+    hand_msg = (next_s == 0) ? "DANSE MACABR" : (next_s == 1) ? "BLACK TEARS " : "100 YEARS   ";
+    hand_msg_timer = 100;
+  }
   if (flush_dirty_vram()) { draw_active_capsule(); return; }
   update_skull_anim();
 

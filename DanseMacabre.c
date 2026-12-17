@@ -97,7 +97,7 @@ const uint8_t danse_seq[] = {
 };
 
 uint16_t mus_pos;
-uint8_t mus_timer, mus_env;
+uint8_t mus_timer, mus_env, cur_song;
 
 void init_music(void) {
   APU_STATUS = 0x0F; // Enable Pulse 1, Pulse 2, Triangle, Noise
