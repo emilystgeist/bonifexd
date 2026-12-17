@@ -176,4 +176,69 @@ const uint8_t mountain_seq[] = {
 
 
 
-uint8_t get_song(void) { return cur_song; }
+const uint8_t *cur_seq = danse_seq;
+uint16_t cur_len = sizeof(danse_seq);
+uint16_t cur_loop = 12;
+uint16_t mus_pos;
+uint8_t mus_timer, mus_env, cur_song;
+
+void select_song(uint8_t id) {
+  cur_song = id % 3;
+  if (cur_song == 1) {
+    cur_seq = toccata_seq;
+    cur_len = sizeof(toccata_seq);
+    cur_loop = 0;
+  } else if (cur_song == 2) {
+    cur_seq = mountain_seq;
+    cur_len = sizeof(mountain_seq);
+    cur_loop = 0;
+  } else {
+    cur_seq = danse_seq;
+    cur_len = sizeof(danse_seq);
+    cur_loop = 12;
+  }
+  mus_pos = 0;
+  mus_timer = 1;
+  mus_env = 0;
+}
+
+uint8_t get_song(void) {
+  return cur_song;
+}
+
+void init_music(void) {
+  APU_STATUS = 0x0F;
+  select_song(0);
+}
+
+void update_music(void) {
+  uint8_t lead, bass;
+  uint16_t p;
+  if (--mus_timer == 0) {
+    lead = cur_seq[mus_pos];
+    bass = cur_seq[mus_pos + 1];
+    mus_timer = cur_seq[mus_pos + 2];
+    mus_pos += 3;
+    if (mus_pos >= cur_len) mus_pos = cur_loop;
+
+    if (lead) {
+      p = note_tbl[lead];
+      APU_PL1_LO = p & 0xFF;
+      APU_PL1_HI = (p >> 8) | 0x08;
+      mus_env = 12;
+    } else {
+      mus_env = 0;
+    }
+
+    if (bass) {
+      p = note_tbl[bass];
+      APU_TRI_CTRL = 0xFF;
+      APU_TRI_LO = p & 0xFF;
+      APU_TRI_HI = (p >> 8) | 0x08;
+    } else {
+      APU_TRI_CTRL = 0x00;
+    }
+  }
+  if (mus_env > 0) mus_env--;
+  APU_PL1_VOL = 0x70 | mus_env;
+}
