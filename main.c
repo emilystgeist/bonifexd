@@ -807,6 +807,8 @@ void update_music(void);
 void main(void) {
   pal_all(palette); pal_bright(4); bank_spr(1); bank_bg(1);
   init_music();
+  ppu_wait_nmi();
+  srand((*(volatile uint8_t*)0x2002) ^ (*(volatile uint8_t*)0x00));
   init_title_screen();
   while (1) {
     ppu_wait_nmi(); frame_cnt++; if (!paused) { update_music(); update_sfx(); }
@@ -820,6 +822,8 @@ void main(void) {
       else if (game_state == STATE_VICTORY) init_victory_screen();
     } else if (game_state == STATE_STAGE_CLEAR) { update_stageclear_screen(); if (game_state == STATE_GAME) init_game_screen(); }
     else if (game_state == STATE_VICTORY) { update_victory_screen(); if (game_state == STATE_TITLE) init_music();
+  ppu_wait_nmi();
+  srand((*(volatile uint8_t*)0x2002) ^ (*(volatile uint8_t*)0x00));
   init_title_screen(); }
     else { update_gameover_screen(); if (game_state == STATE_GAME) init_game_screen(); }
   }
