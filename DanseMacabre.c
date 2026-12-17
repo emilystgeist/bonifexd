@@ -12,8 +12,9 @@
 const uint16_t note_tbl[] = {
   0,    // 0: Rest
   851,  // 1: G2  (bass)
-  758,  // 2: A2  (bass)
-  715,  // 3: Bb2 (bass)
+  1012, // 2: Eb2 (bass)
+  901,  // 3: F2  (bass)
+
   637,  // 4: C3  (bass)
   568,  // 5: D3  (bass)
   536,  // 6: Eb3 (bass)
@@ -135,4 +136,42 @@ void update_music(void) {
   }
   if (mus_env > 0) mus_env--;
   APU_PL1_VOL = 0x70 | mus_env;
-}
+}// === SONG 1: EDGE OF SANITY - BLACK TEARS (8-BIT ARRANGEMENT) ===
+const uint8_t toccata_seq[] = {
+  // Iconic twin-guitar harmonized intro & main lead riff (Gm - Eb - F - Dm)
+  23,1,9, 19,1,9, 21,1,9, 23,1,9, 24,2,9, 23,2,9, 21,2,9, 19,2,9,
+  18,3,9, 19,3,9, 21,3,9, 19,3,9, 18,5,9, 16,5,9, 15,5,9, 16,5,9,
+  23,1,9, 19,1,9, 21,1,9, 23,1,9, 24,2,9, 23,2,9, 25,2,9, 24,2,9,
+  23,3,9, 21,3,9, 19,3,9, 18,3,9, 16,1,18, 12,1,18,
+  // Second pass with upper harmony variation
+  27,1,9, 24,1,9, 23,1,9, 24,1,9, 25,2,9, 24,2,9, 23,2,9, 21,2,9,
+  23,3,9, 21,3,9, 19,3,9, 18,3,9, 19,5,9, 18,5,9, 15,5,9, 16,5,9,
+  // Anthemic Chorus ("Black tears...")
+  19,1,18, 23,1,18, 25,2,18, 24,2,18, 23,3,18, 21,3,18, 23,1,36,
+  27,1,18, 25,1,18, 24,2,18, 23,2,18, 21,3,18, 19,3,18, 18,5,18, 16,1,36,
+  // Pre-verse chug breakdown back into main riff
+  16,1,9, 16,1,9, 19,1,9, 18,1,9, 16,2,9, 16,2,9, 21,2,9, 19,2,9,
+  18,3,9, 18,3,9, 19,3,9, 18,3,9, 15,5,18, 16,1,18
+};
+
+// === SONG 2: THE CURE - ONE HUNDRED YEARS (8-BIT ARRANGEMENT) ===
+const uint8_t mountain_seq[] = {
+  // Relentless mechanical Triangle bass intro (4 bars of hypnotic G2 pulse)
+  0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7,
+  0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7,
+  // Jagged brooding post-punk guitar riff over unchanging G2 -> Eb2 -> F2 drone
+  12,1,7, 16,1,7, 19,1,14, 18,1,7, 16,1,7, 15,1,7, 16,1,14,
+  12,2,7, 16,2,7, 19,2,14, 18,2,7, 16,2,7, 15,2,7, 16,2,14,
+  12,3,7, 16,3,7, 19,3,14, 21,3,7, 19,3,7, 18,3,7, 16,3,14,
+  15,5,7, 16,5,7, 18,5,14, 16,5,7, 15,5,7, 12,5,21,
+  // Piercing high-register synth/guitar wail ("It doesn't matter if we all die...")
+  23,1,14, 24,1,14, 23,1,14, 19,1,14,
+  21,2,14, 23,2,14, 21,2,14, 18,2,14,
+  23,3,14, 25,3,14, 24,3,14, 23,3,14,
+  21,5,14, 19,5,14, 18,5,14, 16,1,28,
+  // Claustrophobic downward guitar cadence back into the mechanical loop
+  19,1,7, 18,1,7, 16,1,7, 15,1,7, 16,1,7, 12,1,7, 8,1,14,
+  19,2,7, 18,2,7, 16,2,7, 15,2,7, 16,2,7, 12,2,7, 8,1,28
+};
+
+
