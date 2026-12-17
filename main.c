@@ -807,8 +807,8 @@ void update_music(void);
 void main(void) {
   pal_all(palette); pal_bright(4); bank_spr(1); bank_bg(1);
   init_music();
-  ppu_wait_nmi();
-  srand((*(volatile uint8_t*)0x2002) ^ (*(volatile uint8_t*)0x00));
+  (*(uint8_t*)0x07F0)++;
+  srand((*(uint8_t*)0x07F0) * 73 + 19);
   init_title_screen();
   while (1) {
     ppu_wait_nmi(); frame_cnt++; if (!paused) { update_music(); update_sfx(); }
