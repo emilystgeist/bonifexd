@@ -45,6 +45,7 @@ uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint8_t game_speed = 1;
 uint8_t paused = 0;
+uint8_t das_timer = 0;
 uint8_t hand_sec, hand_ticks, hand_col, hand_anim, hand_msg_timer;
 const char *hand_msg;
 const uint8_t speed_delays[3] = { 38, 22, 11 };
@@ -675,8 +676,22 @@ void update_game_screen(void) {
       if (hand_sec > 0) hand_sec--;
       if (hand_sec == 0) { trigger_skeleton_hand(); draw_active_capsule(); return; }
     }
-    if ((pad_trig & PAD_LEFT) && can_place_capsule(cap.x - 1, cap.y, cap.rot)) cap.x--;
-    if ((pad_trig & PAD_RIGHT) && can_place_capsule(cap.x + 1, cap.y, cap.rot)) cap.x++;
+    if (pad_trig & PAD_LEFT) {
+      if (can_place_capsule(cap.x - 1, cap.y, cap.rot)) cap.x--;
+      das_timer = 14;
+    } else if (pad_trig & PAD_RIGHT) {
+      if (can_place_capsule(cap.x + 1, cap.y, cap.rot)) cap.x++;
+      das_timer = 14;
+    } else if (pad_curr & (PAD_LEFT | PAD_RIGHT)) {
+      if (das_timer > 0) das_timer--;
+      else {
+        if ((pad_curr & PAD_LEFT) && can_place_capsule(cap.x - 1, cap.y, cap.rot)) cap.x--;
+        if ((pad_curr & PAD_RIGHT) && can_place_capsule(cap.x + 1, cap.y, cap.rot)) cap.x++;
+        das_timer = 4;
+      }
+    } else {
+      das_timer = 0;
+    }
     if (pad_trig & (PAD_A | PAD_B)) play_sfx(SFX_ROTATE);
     if (pad_trig & PAD_A) {
       uint8_t next_rot = (cap.rot + 1) & 3;
