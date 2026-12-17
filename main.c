@@ -651,11 +651,14 @@ void trigger_skeleton_hand(void) {
 void update_game_screen(void) {
   vram_buf_reset();
   if (pad_trig & PAD_START) {
-    uint8_t k;
-    const char *pmsg;
+    uint8_t k, s = get_song();
+    const char *p1 = paused ? " BONIFEX D  " : " - PAUSED - ";
+    const char *p2 = paused ? "            " : ((s == 0) ? "BGM: DANSE  " : (s == 1) ? "BGM: TEARS  " : "BGM: 100YRS ");
     paused ^= 1;
-    pmsg = paused ? "- PAUSED -  " : "            ";
-    for (k = 0; k < 12; ++k) vram_buf_put(NTADR_A(8 + k, 2), pmsg[k]);
+    for (k = 0; k < 12; ++k) {
+      vram_buf_put(NTADR_A(8 + k, 1), p1[k]);
+      vram_buf_put(NTADR_A(8 + k, 2), p2[k]);
+    }
     if (paused) {
       oam_clear();
       (*(volatile uint8_t*)0x4015) = 0x00;
@@ -665,13 +668,16 @@ void update_game_screen(void) {
     }
     return;
   }
-  if (paused) return;
-  if (pad_trig & PAD_SELECT) {
-    uint8_t next_s = (get_song() + 1) % 3;
-    select_song(next_s);
-    play_sfx(SFX_ROTATE);
-    hand_msg = (next_s == 0) ? "DANSE MACABR" : (next_s == 1) ? "BLACK TEARS " : "100 YEARS   ";
-    hand_msg_timer = 100;
+  if (paused) {
+    if (pad_trig & (PAD_LEFT | PAD_RIGHT | PAD_A | PAD_SELECT)) {
+      uint8_t k, ns = (get_song() + ((pad_trig & PAD_LEFT) ? 2 : 1)) % 3;
+      const char *p2 = (ns == 0) ? "BGM: DANSE  " : (ns == 1) ? "BGM: TEARS  " : "BGM: 100YRS ";
+      select_song(ns);
+      (*(volatile uint8_t*)0x4015) = 0x0F;
+      play_sfx(SFX_ROTATE);
+      for (k = 0; k < 12; ++k) vram_buf_put(NTADR_A(8 + k, 2), p2[k]);
+    }
+    return;
   }
   if (flush_dirty_vram()) { draw_active_capsule(); return; }
   update_skull_anim();
@@ -823,7 +829,7 @@ void main(void) {
   srand((*(uint8_t*)0x07F0) * 73 + 19);
   init_title_screen();
   while (1) {
-    ppu_wait_nmi(); frame_cnt++; if (!paused) { update_music(); update_sfx(); }
+    ppu_wait_nmi(); frame_cnt++; if (!paused || (*(volatile uint8_t*)0x4015) != 0) { update_music(); update_sfx(); }
     pad_prev = pad_curr; pad_curr = pad_poll(0); pad_trig = pad_curr & ~pad_prev;
     if (game_state == STATE_TITLE) { update_title_screen(); if (game_state == STATE_CREDITS) init_credits_screen(); }
     else if (game_state == STATE_CREDITS) { update_credits_screen(); if (game_state == STATE_GAME) init_game_screen(); }
