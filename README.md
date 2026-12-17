@@ -21,5 +21,5 @@ A gothic 8-bit NES homebrew puzzle game written in C (`cc65` + `neslib`) featuri
 | **Select** | Cycle starting speed on Title Screen |
 
 ## Building & Playing
-* **Play in Browser:** Available on [itch.io](https://itch.io "Bonifex D on itch.io").
+* **Play in Browser:** Available on [itch.io](https://bemily.itch.io/bonifex-d "Bonifex D on itch.io").
 * **Compile from Source:** Open `main.c` in [8bitworkshop](https://8bitworkshop.com "8bitworkshop NES IDE") (with `chr_generic.s`, `DanseMacabre.c`, and `tiles.chr`) and export the `.nes` ROM.
