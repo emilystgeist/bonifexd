@@ -175,3 +175,5 @@ const uint8_t mountain_seq[] = {
 };
 
 
+
+uint8_t get_song(void) { return cur_song; }

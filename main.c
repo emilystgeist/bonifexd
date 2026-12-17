@@ -44,7 +44,7 @@
 void init_music(void);
 void update_music(void);
 void select_song(uint8_t id);
-extern uint8_t cur_song;
+uint8_t get_song(void);
 
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
@@ -667,7 +667,7 @@ void update_game_screen(void) {
   }
   if (paused) return;
   if (pad_trig & PAD_SELECT) {
-    uint8_t next_s = (cur_song + 1) % 3;
+    uint8_t next_s = (get_song() + 1) % 3;
     select_song(next_s);
     play_sfx(SFX_ROTATE);
     hand_msg = (next_s == 0) ? "DANSE MACABR" : (next_s == 1) ? "BLACK TEARS " : "100 YEARS   ";
