@@ -96,47 +96,7 @@ const uint8_t danse_seq[] = {
   16,1,28, 12,5,28, 10,1,28, 8,5,42, 0,0,28
 };
 
-uint16_t mus_pos;
-uint8_t mus_timer, mus_env, cur_song;
-
-void init_music(void) {
-  APU_STATUS = 0x0F; // Enable Pulse 1, Pulse 2, Triangle, Noise
-  mus_pos = 0;
-  mus_timer = 1;
-  mus_env = 0;
-}
-
-void update_music(void) {
-  uint8_t lead, bass;
-  uint16_t p;
-  if (--mus_timer == 0) {
-    lead = danse_seq[mus_pos];
-    bass = danse_seq[mus_pos + 1];
-    mus_timer = danse_seq[mus_pos + 2];
-    mus_pos += 3;
-    if (mus_pos >= sizeof(danse_seq)) mus_pos = 12; // Loop after opening midnight chimes
-
-    if (lead) {
-      p = note_tbl[lead];
-      APU_PL1_LO = p & 0xFF;
-      APU_PL1_HI = (p >> 8) | 0x08;
-      mus_env = 12;
-    } else {
-      mus_env = 0;
-    }
-
-    if (bass) {
-      p = note_tbl[bass];
-      APU_TRI_CTRL = 0xFF;
-      APU_TRI_LO = p & 0xFF;
-      APU_TRI_HI = (p >> 8) | 0x08;
-    } else {
-      APU_TRI_CTRL = 0x00;
-    }
-  }
-  if (mus_env > 0) mus_env--;
-  APU_PL1_VOL = 0x70 | mus_env;
-}// === SONG 1: EDGE OF SANITY - BLACK TEARS (8-BIT ARRANGEMENT) ===
+// === SONG 1: EDGE OF SANITY - BLACK TEARS (8-BIT ARRANGEMENT) ===
 const uint8_t toccata_seq[] = {
   // Iconic twin-guitar harmonized intro & main lead riff (Gm - Eb - F - Dm)
   23,1,9, 19,1,9, 21,1,9, 23,1,9, 24,2,9, 23,2,9, 21,2,9, 19,2,9,
