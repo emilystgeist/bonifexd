@@ -41,6 +41,11 @@
 #define TILE_FLAME_A 0x0C
 #define TILE_FLAME_B 0x0D
 
+void init_music(void);
+void update_music(void);
+void select_song(uint8_t id);
+extern uint8_t cur_song;
+
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint8_t game_speed = 1;
