@@ -1,6 +1,7 @@
 #include "neslib.h"
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define VS_W 8
 #define VS_H 16
@@ -28,6 +29,7 @@ extern uint8_t vram_idx;
 void vram_buf_reset(void);
 void vram_buf_put(uint16_t addr, uint8_t val);
 void play_sfx(uint8_t id);
+void get_second_offset(uint8_t rot, int8_t *dx, int8_t *dy);
 void select_song(uint8_t id);
 uint8_t get_song(void);
 
@@ -105,12 +107,7 @@ uint8_t vs_flush_dirty(void) {
   }
   return 0;
 }
-void vs_offset(uint8_t rot, int8_t *dx, int8_t *dy) {
-  if (rot == 0)      { *dx = 1;  *dy = 0;  }
-  else if (rot == 1) { *dx = 0;  *dy = -1; }
-  else if (rot == 2) { *dx = -1; *dy = 0;  }
-  else               { *dx = 0;  *dy = 1;  }
-}
+#define vs_offset get_second_offset
 
 uint8_t vs_free(uint8_t p, int8_t gx, int8_t gy) {
   if (gx < 0 || gx >= VS_W || gy >= VS_H) return 0;
@@ -158,7 +155,7 @@ void vs_spawn_cap(uint8_t p) {
 
 uint8_t vs_find_matches(uint8_t p) {
   uint8_t x, y, i, col, run, found = 0;
-  for (i = 0; i < VS_W * VS_H; ++i) V_CLR(p)[i] = 0;
+  memset(V_CLR(p), 0, 128);
   for (y = 0; y < VS_H; ++y) {
     run = 1;
     for (x = 1; x <= VS_W; ++x) {
@@ -277,7 +274,7 @@ void vs_lock_cap(uint8_t p) {
 
   if (vp[p].c1 == COLOR_FLAME) {
     uint8_t m = vs_find_matches(p), k;
-    if (!m) for (k = 0; k < VS_W * VS_H; ++k) V_CLR(p)[k] = 0;
+    if (!m) memset(V_CLR(p), 0, 128);
     V_CLR(p)[i1] = 1;
     if (vp[p].cx > 0) V_CLR(p)[i1 - 1] = 1;
     if (vp[p].cx < 7) V_CLR(p)[i1 + 1] = 1;

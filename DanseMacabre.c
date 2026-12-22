@@ -117,8 +117,7 @@ const uint8_t toccata_seq[] = {
 // === SONG 2: THE CURE - ONE HUNDRED YEARS (8-BIT ARRANGEMENT) ===
 const uint8_t mountain_seq[] = {
   // Relentless mechanical Triangle bass intro (4 bars of hypnotic G2 pulse)
-  0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7,
-  0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7, 0,1,7,
+  0,1,14, 0,1,14, 0,1,14, 0,1,14,
   // Jagged brooding post-punk guitar riff over unchanging G2 -> Eb2 -> F2 drone
   12,1,7, 16,1,7, 19,1,14, 18,1,7, 16,1,7, 15,1,7, 16,1,14,
   12,2,7, 16,2,7, 19,2,14, 18,2,7, 16,2,7, 15,2,7, 16,2,14,
