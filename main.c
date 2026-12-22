@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+//#define CFGFILE nes_32k.cfg
 //#link "chr_generic.s"
 //#link "DanseMacabre.c"
 //#link "vs_mode.c"
