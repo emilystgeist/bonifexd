@@ -9,10 +9,8 @@ uint8_t my_rand8(void) {
 }
 void my_srand(uint16_t s) { rng_state = s ? s : 0xACE1; }
 
-//#define CFGFILE nes_32k.cfg
 //#link "chr_generic.s"
-//#link "DanseMacabre.c"
-//#link "vs_mode.c"
+#include "DanseMacabre.c"
 
 #define STATE_TITLE    0
 #define STATE_CREDITS  1
@@ -882,10 +880,7 @@ void main(void) {
       else if (game_state == STATE_STAGE_CLEAR) init_stageclear_screen();
       else if (game_state == STATE_VICTORY) init_victory_screen();
     } else if (game_state == STATE_STAGE_CLEAR) { update_stageclear_screen(); if (game_state == STATE_GAME) init_game_screen(); }
-    else if (game_state == STATE_VICTORY) { update_victory_screen(); if (game_state == STATE_TITLE) init_music();
-  ppu_wait_nmi();
-  my_srand((*(volatile uint8_t*)0x2002) ^ (*(volatile uint8_t*)0x00));
-  init_title_screen(); }
+    else if (game_state == STATE_VICTORY) { update_victory_screen(); if (game_state == STATE_TITLE) init_title_screen(); }
     else { update_gameover_screen(); if (game_state == STATE_GAME) init_game_screen(); }
   }
 }
