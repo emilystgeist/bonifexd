@@ -37,6 +37,9 @@ reset:
   stx $2000
   stx $2001
   stx $4010
+  bit $2002
+@v0: bit $2002
+  bpl @v0
 @v1: bit $2002
   bpl @v1
 @clr:
@@ -96,6 +99,7 @@ nmi:
 @no_pal:
   lda VRAM_UPD+1
   beq @no_vram
+  bit $2002
   ldy #$00
 @vlp:
   lda (VRAM_UPD),y
