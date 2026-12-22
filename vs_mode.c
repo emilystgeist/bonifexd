@@ -79,15 +79,6 @@ uint8_t vs_quad_col(uint8_t ntx, uint8_t nty) {
   return 0;
 }
 
-void vs_write_now(uint8_t p, uint8_t gx, uint8_t gy) {
-  uint8_t c = V_BRD(p)[gy * VS_W + gx];
-  uint8_t ntx = vp[p].orig_x + gx, nty = VS_Y + gy;
-  uint8_t ai = ((nty >> 2) << 3) + (ntx >> 2), sh = ((nty & 2) << 1) + (ntx & 2);
-  vs_attr[ai] = (vs_attr[ai] & ~(0x03 << sh)) | (vs_quad_col(ntx, nty) << sh);
-  vram_adr(NTADR_A(ntx, nty)); vram_put(vs_cell_tile(c));
-  vram_adr(0x23C0 + ai); vram_put(vs_attr[ai]);
-}
-
 uint8_t vs_flush_dirty(void) {
   uint8_t p, i, gx, gy, ntx, nty, ai, sh, sent = 0;
   for (p = 0; p < 2; ++p) {
@@ -109,15 +100,13 @@ uint8_t vs_flush_dirty(void) {
 }
 #define vs_offset get_second_offset
 
-uint8_t vs_free(uint8_t p, int8_t gx, int8_t gy) {
-  if (gx < 0 || gx >= VS_W || gy >= VS_H) return 0;
-  if (gy < 0) return 1;
-  return V_BRD(p)[gy * VS_W + gx] == CELL_EMPTY;
-}
-
 uint8_t vs_can_place(uint8_t p, int8_t nx, int8_t ny, uint8_t r) {
-  int8_t dx, dy; vs_offset(r, &dx, &dy);
-  return vs_free(p, nx, ny) && vs_free(p, nx + dx, ny + dy);
+  int8_t dx, dy, x2, y2; vs_offset(r, &dx, &dy);
+  x2 = nx + dx; y2 = ny + dy;
+  if (nx < 0 || nx >= VS_W || ny >= VS_H || x2 < 0 || x2 >= VS_W || y2 >= VS_H) return 0;
+  if (ny >= 0 && V_BRD(p)[ny * VS_W + nx] != CELL_EMPTY) return 0;
+  if (y2 >= 0 && V_BRD(p)[y2 * VS_W + x2] != CELL_EMPTY) return 0;
+  return 1;
 }
 
 void vs_hud_update(void) {
@@ -249,7 +238,7 @@ void init_vs_screen(void) {
     }
     vram_adr(NTADR_A(vp[p].orig_x - 1, VS_Y + VS_H));
     for (x = 0; x < 10; ++x) vram_put(0x03);
-    for (y = 0; y < VS_H; ++y) for (x = 0; x < VS_W; ++x) if (V_BRD(p)[y * VS_W + x]) vs_write_now(p, x, y);
+    for (y = 0; y < VS_H; ++y) for (x = 0; x < VS_W; ++x) if (V_BRD(p)[y * VS_W + x]) V_DRT(p)[y * VS_W + x] = 1;
   }
   for (y = 6; y <= 18; ++y) { vram_adr(NTADR_A(13, y)); for (x = 0; x < 6; ++x) vram_put(0x00); }
   vram_adr(NTADR_A(14, 7));  vram_write("1P  2P", 6);
