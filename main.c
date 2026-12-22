@@ -4,6 +4,7 @@
 
 //#link "chr_generic.s"
 //#link "DanseMacabre.c"
+//#link "vs_mode.c"
 
 #define STATE_TITLE    0
 #define STATE_CREDITS  1
@@ -11,6 +12,7 @@
 #define STATE_GAMEOVER    3
 #define STATE_STAGE_CLEAR 4
 #define STATE_VICTORY     5
+#define STATE_VS          6
 
 #define PHASE_FALLING 0
 #define PHASE_CLEAR   1
@@ -44,12 +46,15 @@
 void init_music(void);
 void update_music(void);
 void select_song(uint8_t id);
+void init_vs_screen(void);
+void update_vs_screen(void);
 uint8_t get_song(void);
 
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint8_t game_speed = 1;
 uint8_t paused = 0;
+uint8_t num_players = 0;
 uint8_t das_timer = 0;
 uint8_t hand_sec, hand_ticks, hand_col, hand_anim, hand_msg_timer;
 const char *hand_msg;
@@ -265,7 +270,10 @@ void init_title_screen(void) {
   vram_buf[14] = MSB(NTADR_A(10, 24)) | NT_UPD_HORZ;
   vram_buf[15] = LSB(NTADR_A(10, 24));
   vram_buf[16] = 11;
-  vram_buf[28] = NT_UPD_EOF;
+  vram_buf[28] = MSB(NTADR_A(11, 23)) | NT_UPD_HORZ;
+  vram_buf[29] = LSB(NTADR_A(11, 23));
+  vram_buf[30] = 9;
+  vram_buf[40] = NT_UPD_EOF;
   set_vram_update(vram_buf);
   game_state = STATE_TITLE; ppu_on_all();
 }
@@ -275,9 +283,12 @@ void update_title_screen(void) {
   const char *msg = (frame_cnt & 0x20) ? "PRESS START" : "           ";
   const char *spd_str = (game_speed == 0) ? "SPEED: LOW " : (game_speed == 1) ? "SPEED: MED " : "SPEED: HIGH";
 
-  if (pad_trig & (PAD_RIGHT | PAD_SELECT)) { game_speed = (game_speed + 1) % 3; play_sfx(SFX_ROTATE); }
-  if (pad_trig & PAD_LEFT) { game_speed = (game_speed + 2) % 3; play_sfx(SFX_ROTATE); }
+  const char *p_str = num_players ? "2 PLAYERS" : "1 PLAYER ";
+  if (pad_trig & (PAD_UP | PAD_DOWN | PAD_SELECT)) { num_players ^= 1; play_sfx(SFX_ROTATE); }
+  if (pad_trig & PAD_RIGHT) { game_speed = (game_speed + 1) % 3; play_sfx(SFX_ROTATE); }
+  if (pad_trig & PAD_LEFT)  { game_speed = (game_speed + 2) % 3; play_sfx(SFX_ROTATE); }
   for (i = 0; i < 11; ++i) { vram_buf[3 + i] = msg[i]; vram_buf[17 + i] = spd_str[i]; }
+  for (i = 0; i < 9; ++i)  { vram_buf[31 + i] = p_str[i]; }
 
   oam_clear();
   flame_tile = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
@@ -296,7 +307,7 @@ void update_title_screen(void) {
     stage_num = 1;
     score = 0;
     soul_charge = 0;
-    game_state = STATE_CREDITS;
+    if (num_players) { init_vs_screen(); game_state = STATE_VS; } else { game_state = STATE_CREDITS; }
   }
 }
 
@@ -325,7 +336,7 @@ void init_credits_screen(void) {
   vram_write("YOU'RE MY PRESENT THIS YEAR", 28);
 
   state_timer = 720; // Auto-advance after 12 seconds (180 frames at 60Hz)
-  game_state = STATE_CREDITS;
+  if (num_players) { init_vs_screen(); game_state = STATE_VS; } else { game_state = STATE_CREDITS; }
   ppu_on_all();
 }
 
