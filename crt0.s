@@ -118,6 +118,7 @@ nmi:
   bne @vrow
   jmp @vlp
 @no_vram:
+  bit $2002
   lda #$00
   sta $2006
   sta $2006
@@ -138,6 +139,22 @@ irq:
 _pal_all:
   sta PAL_PTR
   stx PAL_PTR+1
+  lda PPU_MASK_V
+  bne @defer
+  bit $2002
+  lda #$3F
+  sta $2006
+  lda #$00
+  sta $2006
+  ldy #$00
+@lp:
+  lda (PAL_PTR),y
+  sta $2007
+  iny
+  cpy #32
+  bne @lp
+  rts
+@defer:
   lda #$01
   sta PAL_UPD
   rts
@@ -281,10 +298,7 @@ _pal_bright:
   rts
 
 _bank_spr:
-  and #$01
-  asl a
-  asl a
-  asl a
+  lda #$00
   sta TEMP
   lda PPU_CTRL_V
   and #$F7
