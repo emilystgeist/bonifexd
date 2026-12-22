@@ -3,7 +3,7 @@
 .export _vram_adr, _vram_put, _vram_fill, _vram_write, _set_vram_update
 .export _pal_bright, _bank_spr, _bank_bg
 .export __STARTUP__:absolute=1
-.import _main, copydata, __RAM_START__, __RAM_SIZE__
+.import _main, copydata, zerobss, __RAM_START__, __RAM_SIZE__
 .importzp sp
 
 .segment "ZEROPAGE"
@@ -54,6 +54,7 @@ reset:
   bne @clr
 @v2: bit $2002
   bpl @v2
+  jsr zerobss
   jsr copydata
   lda #<(__RAM_START__ + __RAM_SIZE__)
   sta sp
@@ -80,6 +81,7 @@ nmi:
   beq @no_pal
   lda #$00
   sta PAL_UPD
+  bit $2002
   lda #$3F
   sta $2006
   lda #$00
@@ -207,6 +209,7 @@ _pad_poll:
   rts
 
 _vram_adr:
+  bit $2002
   stx $2006
   sta $2006
   rts
