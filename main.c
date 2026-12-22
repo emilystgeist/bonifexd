@@ -47,6 +47,30 @@
 void init_music(void);
 void update_music(void);
 void select_song(uint8_t id);
+uint8_t vs_shared_match(uint8_t p) {
+  uint8_t x, y, i, col, run, found = 0;
+  uint8_t *b = board + (p << 7);
+  uint8_t *cm = clear_mask + (p << 7);
+  for (i = 0; i < 128; ++i) cm[i] = 0;
+  for (y = 0; y < 16; ++y) {
+    run = 1;
+    for (x = 1; x <= 8; ++x) {
+      col = (x < 8) ? (b[y * 8 + x] & COLOR_MASK) : 0;
+      if (col && col == (b[y * 8 + x - 1] & COLOR_MASK)) run++;
+      else { if (run >= 4) { for (i = x - run; i < x; ++i) cm[y * 8 + i] = 1; found = 1; } run = 1; }
+    }
+  }
+  for (x = 0; x < 8; ++x) {
+    run = 1;
+    for (y = 1; y <= 16; ++y) {
+      col = (y < 16) ? (b[y * 8 + x] & COLOR_MASK) : 0;
+      if (col && col == (b[(y - 1) * 8 + x] & COLOR_MASK)) run++;
+      else { if (run >= 4) { for (i = y - run; i < y; ++i) cm[i * 8 + x] = 1; found = 1; } run = 1; }
+    }
+  }
+  return found;
+}
+
 void init_vs_screen(void);
 void update_vs_screen(void);
 uint8_t get_song(void);

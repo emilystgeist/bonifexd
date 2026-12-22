@@ -29,6 +29,7 @@ extern uint8_t vram_idx;
 void vram_buf_reset(void);
 void vram_buf_put(uint16_t addr, uint8_t val);
 void play_sfx(uint8_t id);
+uint8_t vs_shared_match(uint8_t p);
 void get_second_offset(uint8_t rot, int8_t *dx, int8_t *dy);
 void select_song(uint8_t id);
 uint8_t get_song(void);
@@ -118,14 +119,7 @@ void vs_hud_update(void) {
 
 void vs_send_garbage(uint8_t target, uint8_t count) {
   uint8_t k, col, gx;
-  for (k = 0; k < count; ++k) {
-    gx = rand8() & 7;
-    if (V_BRD(target)[gx] == CELL_EMPTY) {
-      col = (rand8() % 3) + 1;
-      V_BRD(target)[gx] = TYPE_SINGLE | col;
-      V_DRT(target)[gx] = 1;
-    }
-  }
+  while (count--) { gx = rand8() & 7; if (!V_BRD(target)[gx]) { V_BRD(target)[gx] = TYPE_SINGLE | ((rand8() % 3) + 1); V_DRT(target)[gx] = 1; } }
 }
 
 void vs_spawn_cap(uint8_t p) {
@@ -142,27 +136,7 @@ void vs_spawn_cap(uint8_t p) {
   }
 }
 
-uint8_t vs_find_matches(uint8_t p) {
-  uint8_t x, y, i, col, run, found = 0;
-  memset(V_CLR(p), 0, 128);
-  for (y = 0; y < VS_H; ++y) {
-    run = 1;
-    for (x = 1; x <= VS_W; ++x) {
-      col = (x < VS_W) ? (V_BRD(p)[y * VS_W + x] & COLOR_MASK) : 0;
-      if (col != 0 && col == (V_BRD(p)[y * VS_W + x - 1] & COLOR_MASK)) run++;
-      else { if (run >= 4) { for (i = x - run; i < x; ++i) V_CLR(p)[y * VS_W + i] = 1; found = 1; } run = 1; }
-    }
-  }
-  for (x = 0; x < VS_W; ++x) {
-    run = 1;
-    for (y = 1; y <= VS_H; ++y) {
-      col = (y < VS_H) ? (V_BRD(p)[y * VS_W + x] & COLOR_MASK) : 0;
-      if (col != 0 && col == (V_BRD(p)[(y - 1) * VS_W + x] & COLOR_MASK)) run++;
-      else { if (run >= 4) { for (i = y - run; i < y; ++i) V_CLR(p)[i * VS_W + x] = 1; found = 1; } run = 1; }
-    }
-  }
-  return found;
-}
+#define vs_find_matches vs_shared_match
 
 void vs_exec_clear(uint8_t p) {
   uint8_t i, t;
