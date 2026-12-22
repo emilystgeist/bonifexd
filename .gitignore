@@ -2,3 +2,5 @@ web_build/
 bonifexd-web.zip
 credit.txt
 
+*.o
+bonifexd.nes
