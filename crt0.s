@@ -117,8 +117,12 @@ nmi:
   jmp @vlp
 @no_vram:
   lda #$00
+  sta $2006
+  sta $2006
   sta $2005
   sta $2005
+  lda PPU_CTRL_V
+  sta $2000
 @skip_dma:
   inc NMI_FLAG
   pla
