@@ -47,6 +47,27 @@
 void init_music(void);
 void update_music(void);
 void select_song(uint8_t id);
+void init_vs_screen(void);
+void update_vs_screen(void);
+uint8_t get_song(void);
+
+uint8_t game_state, play_phase, frame_cnt, state_timer;
+uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
+uint8_t game_speed = 1;
+uint8_t paused = 0;
+uint8_t num_players = 0;
+uint8_t das_timer = 0;
+uint8_t hand_sec, hand_ticks, hand_col, hand_anim, hand_msg_timer;
+const char *hand_msg;
+const uint8_t speed_delays[3] = { 38, 22, 11 };
+uint16_t score;
+uint16_t hi_score = 500;
+uint8_t pad_curr, pad_prev, pad_trig;
+
+uint8_t board[256];
+uint8_t clear_mask[256];
+uint8_t dirty_mask[256];
+
 uint8_t vs_shared_match(uint8_t p) {
   uint8_t x, y, i, col, run, found = 0;
   uint8_t *b = board + (p << 7);
@@ -70,27 +91,6 @@ uint8_t vs_shared_match(uint8_t p) {
   }
   return found;
 }
-
-void init_vs_screen(void);
-void update_vs_screen(void);
-uint8_t get_song(void);
-
-uint8_t game_state, play_phase, frame_cnt, state_timer;
-uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
-uint8_t game_speed = 1;
-uint8_t paused = 0;
-uint8_t num_players = 0;
-uint8_t das_timer = 0;
-uint8_t hand_sec, hand_ticks, hand_col, hand_anim, hand_msg_timer;
-const char *hand_msg;
-const uint8_t speed_delays[3] = { 38, 22, 11 };
-uint16_t score;
-uint16_t hi_score = 500;
-uint8_t pad_curr, pad_prev, pad_trig;
-
-uint8_t board[256];
-uint8_t clear_mask[256];
-uint8_t dirty_mask[256];
 uint8_t attr_shadow[64];
 uint8_t vram_buf[64];
 uint8_t vram_idx;
