@@ -18,7 +18,6 @@ void my_srand(uint16_t s) { rng_state = s ? s : 0xACE1; }
 #define STATE_GAMEOVER    3
 #define STATE_STAGE_CLEAR 4
 #define STATE_VICTORY     5
-#define STATE_VS          6
 
 #define PHASE_FALLING 0
 #define PHASE_CLEAR   1
@@ -52,15 +51,12 @@ void my_srand(uint16_t s) { rng_state = s ? s : 0xACE1; }
 void init_music(void);
 void update_music(void);
 void select_song(uint8_t id);
-void init_vs_screen(void);
-void update_vs_screen(void);
 uint8_t get_song(void);
 
 uint8_t game_state, play_phase, frame_cnt, state_timer;
 uint8_t stage_num, virus_count, next_c1, next_c2, combo_mult, soul_charge;
 uint8_t game_speed = 1;
 uint8_t paused = 0;
-uint8_t num_players = 0;
 uint8_t das_timer = 0;
 uint8_t hand_sec, hand_ticks, hand_col, hand_anim, hand_msg_timer;
 const char *hand_msg;
@@ -72,177 +68,6 @@ uint8_t pad_curr, pad_prev, pad_trig;
 uint8_t board[256];
 uint8_t clear_mask[256];
 uint8_t dirty_mask[256];
-
-uint8_t vs_shared_match(uint8_t p) {
-  uint8_t x, y, i, col, run, found = 0;
-  uint8_t *b = board + (p << 7);
-  uint8_t *cm = clear_mask + (p << 7);
-  for (i = 0; i < 128; ++i) cm[i] = 0;
-  for (y = 0; y < 16; ++y) {
-    run = 1;
-    for (x = 1; x <= 8; ++x) {
-      col = (x < 8) ? (b[y * 8 + x] & COLOR_MASK) : 0;
-      if (col && col == (b[y * 8 + x - 1] & COLOR_MASK)) run++;
-      else { if (run >= 4) { for (i = x - run; i < x; ++i) cm[y * 8 + i] = 1; found = 1; } run = 1; }
-    }
-  }
-  for (x = 0; x < 8; ++x) {
-    run = 1;
-    for (y = 1; y <= 16; ++y) {
-      col = (y < 16) ? (b[y * 8 + x] & COLOR_MASK) : 0;
-      if (col && col == (b[(y - 1) * 8 + x] & COLOR_MASK)) run++;
-      else { if (run >= 4) { for (i = y - run; i < y; ++i) cm[i * 8 + x] = 1; found = 1; } run = 1; }
-    }
-  }
-  return found;
-}
-uint8_t attr_shadow[64];
-uint8_t vram_buf[64];
-uint8_t vram_idx;
-
-const int8_t sin_tbl[32] = {
-   0,  9, 18, 27, 34, 40, 44, 47,
-  48, 47, 44, 40, 34, 27, 18,  9,
-   0, -9,-18,-27,-34,-40,-44,-47,
- -48,-47,-44,-40,-34,-27,-18, -9
-};
-
-struct Capsule {
-  uint8_t x, y, color1, color2, rot, drop_timer;
-} cap;
-
-const uint8_t palette[32] = {
-  // Background palettes (Skulls & locked capsules)
-  0x0F, 0x00, 0x10, 0x30,  // BG 0: Charcoal bricks, white walls & text
-  0x0F, 0x06, 0x16, 0x26,  // BG 1: Crimson Red
-  0x0F, 0x0A, 0x1A, 0x2A,  // BG 2: Poison Green
-  0x0F, 0x04, 0x14, 0x24,  // BG 3: Arcane Purple
-  // Sprite palettes (Falling capsules, candles & blue flames)
-  0x0F, 0x11, 0x21, 0x31,  // SPR 0: Cyan-Blue flames, icy candle wax & bone claw
-  0x0F, 0x06, 0x16, 0x26,  // SPR 1: Crimson Red pill
-  0x0F, 0x0A, 0x1A, 0x2A,  // SPR 2: Poison Green pill
-  0x0F, 0x04, 0x14, 0x24   // SPR 3: Arcane Purple pill (matches BG 3 skulls!)
-};
-
-void vram_buf_reset(void) {
-  vram_idx = 0;
-  vram_buf[0] = NT_UPD_EOF;
-}
-
-void vram_buf_put(uint16_t addr, uint8_t val) {
-  if (vram_idx + 4 >= sizeof(vram_buf)) return;
-  vram_buf[vram_idx++] = MSB(addr);
-  vram_buf[vram_idx++] = LSB(addr);
-  vram_buf[vram_idx++] = val;
-  vram_buf[vram_idx]   = NT_UPD_EOF;
-}
-
-uint8_t get_meta_base(uint8_t cell) {
-  if (cell == CELL_EMPTY) return TILE_EMPTY;
-  if ((cell & TYPE_MASK) == TYPE_VIRUS) return (frame_cnt & 0x10) ? 0x14 : 0x10;
-  return 0x18;
-}
-
-void write_cell_vram_now(uint8_t gx, uint8_t gy) {
-  uint8_t cell = board[gy * BOARD_W + gx];
-  uint8_t ntx = BOARD_ORIGIN_X + (gx << 1);
-  uint8_t nty = BOARD_ORIGIN_Y + (gy << 1);
-  uint8_t attr_i = ((nty >> 2) << 3) + (ntx >> 2);
-  uint8_t shift  = ((nty & 2) << 1) + (ntx & 2);
-  uint8_t base   = get_meta_base(cell);
-
-  attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | ((cell & COLOR_MASK) << shift);
-  vram_adr(NTADR_A(ntx, nty));
-  vram_put(base ? base : 0);
-  vram_put(base ? base + 1 : 0);
-  vram_adr(NTADR_A(ntx, nty + 1));
-  vram_put(base ? base + 2 : 0);
-  vram_put(base ? base + 3 : 0);
-  vram_adr(0x23C0 + attr_i);
-  vram_put(attr_shadow[attr_i]);
-}
-
-uint8_t flush_dirty_vram(void) {
-  uint8_t i, gx, gy, cell, ntx, nty, attr_i, shift, base, sent = 0;
-  for (i = 0; i < BOARD_W * BOARD_H; ++i) {
-    if (dirty_mask[i]) {
-      if (sent >= 3) return 1; // 3 cells = 15 VRAM writes (safely inside VBlank)
-      dirty_mask[i] = 0;
-      gx = i & 7;
-      gy = i >> 3;
-      cell = board[i];
-      ntx = BOARD_ORIGIN_X + (gx << 1);
-      nty = BOARD_ORIGIN_Y + (gy << 1);
-      attr_i = ((nty >> 2) << 3) + (ntx >> 2);
-      shift  = ((nty & 2) << 1) + (ntx & 2);
-      base   = get_meta_base(cell);
-
-      attr_shadow[attr_i] = (attr_shadow[attr_i] & ~(0x03 << shift)) | ((cell & COLOR_MASK) << shift);
-      vram_buf_put(NTADR_A(ntx, nty),         base ? base : 0);
-      vram_buf_put(NTADR_A(ntx + 1, nty),     base ? base + 1 : 0);
-      vram_buf_put(NTADR_A(ntx, nty + 1),     base ? base + 2 : 0);
-      vram_buf_put(NTADR_A(ntx + 1, nty + 1), base ? base + 3 : 0);
-      vram_buf_put(0x23C0 + attr_i, attr_shadow[attr_i]);
-      sent++;
-    }
-  }
-  return 0;
-}
-#define APU_PL2_VOL  (*(volatile uint8_t*)0x4004)
-#define APU_PL2_LO   (*(volatile uint8_t*)0x4006)
-#define APU_PL2_HI   (*(volatile uint8_t*)0x4007)
-#define APU_NOI_VOL  (*(volatile uint8_t*)0x400C)
-#define APU_NOI_LO   (*(volatile uint8_t*)0x400E)
-#define APU_NOI_HI   (*(volatile uint8_t*)0x400F)
-
-#define SFX_ROTATE   1
-#define SFX_LOCK     2
-#define SFX_CLEAR    3
-#define SFX_STAGE    4
-#define SFX_GAMEOVER 5
-
-uint8_t sfx_id, sfx_timer;
-
-void play_sfx(uint8_t id) {
-  sfx_id = id;
-  sfx_timer = 0;
-}
-
-void update_sfx(void) {
-  uint16_t p = 0;
-  if (!sfx_id) return;
-  sfx_timer++;
-
-  if (sfx_id == SFX_ROTATE) {
-    if (sfx_timer == 1) { APU_PL2_VOL = 0x79; APU_PL2_LO = 130; APU_PL2_HI = 0x08; }
-    else if (sfx_timer >= 4) { APU_PL2_VOL = 0x70; sfx_id = 0; }
-  } else if (sfx_id == SFX_LOCK) {
-    if (sfx_timer == 1) { APU_NOI_VOL = 0x1A; APU_NOI_LO = 0x0C; APU_NOI_HI = 0x08; }
-    else if (sfx_timer >= 5) { APU_NOI_VOL = 0x10; sfx_id = 0; }
-  } else if (sfx_id == SFX_CLEAR) {
-    if (sfx_timer == 1) { p = 142; APU_NOI_VOL = 0x19; APU_NOI_LO = 0x05; APU_NOI_HI = 0x08; }
-    else if (sfx_timer == 5) { p = 112; APU_NOI_VOL = 0x10; }
-    else if (sfx_timer == 9) p = 95;
-    else if (sfx_timer >= 15) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
-    if (p) { APU_PL2_VOL = 0x7D; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
-  } else if (sfx_id == SFX_STAGE) {
-    if (sfx_timer == 1) p = 142;
-    else if (sfx_timer == 7) p = 112;
-    else if (sfx_timer == 13) p = 95;
-    else if (sfx_timer == 19) p = 71;
-    else if (sfx_timer >= 32) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
-    if (p) { APU_PL2_VOL = 0x7E; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
-  } else if (sfx_id == SFX_GAMEOVER) {
-    if (sfx_timer == 1) p = 284;
-    else if (sfx_timer == 9) p = 301;
-    else if (sfx_timer == 17) p = 319;
-    else if (sfx_timer == 25) p = 426;
-    else if (sfx_timer >= 42) { APU_PL2_VOL = 0x70; sfx_id = 0; return; }
-    if (p) { APU_PL2_VOL = 0x7C; APU_PL2_LO = p & 0xFF; APU_PL2_HI = (p >> 8) | 0x08; }
-  }
-}
-
-
 
 void draw_score_at(uint8_t x, uint8_t y) {
   uint16_t s = score;
@@ -300,10 +125,7 @@ void init_title_screen(void) {
   vram_buf[14] = MSB(NTADR_A(10, 24)) | NT_UPD_HORZ;
   vram_buf[15] = LSB(NTADR_A(10, 24));
   vram_buf[16] = 11;
-  vram_buf[28] = MSB(NTADR_A(11, 23)) | NT_UPD_HORZ;
-  vram_buf[29] = LSB(NTADR_A(11, 23));
-  vram_buf[30] = 9;
-  vram_buf[40] = NT_UPD_EOF;
+  vram_buf[28] = NT_UPD_EOF;
   set_vram_update(vram_buf);
   game_state = STATE_TITLE; ppu_on_all();
 }
@@ -313,12 +135,9 @@ void update_title_screen(void) {
   const char *msg = (frame_cnt & 0x20) ? "PRESS START" : "           ";
   const char *spd_str = (game_speed == 0) ? "SPEED: LOW " : (game_speed == 1) ? "SPEED: MED " : "SPEED: HIGH";
 
-  const char *p_str = num_players ? "2 PLAYERS" : "1 PLAYER ";
-  if (pad_trig & (PAD_UP | PAD_DOWN | PAD_SELECT)) { num_players ^= 1; play_sfx(SFX_ROTATE); }
   if (pad_trig & PAD_RIGHT) { game_speed = (game_speed + 1) % 3; play_sfx(SFX_ROTATE); }
   if (pad_trig & PAD_LEFT)  { game_speed = (game_speed + 2) % 3; play_sfx(SFX_ROTATE); }
   for (i = 0; i < 11; ++i) { vram_buf[3 + i] = msg[i]; vram_buf[17 + i] = spd_str[i]; }
-  for (i = 0; i < 9; ++i)  { vram_buf[31 + i] = p_str[i]; }
 
   oam_clear();
   flame_tile = (frame_cnt & 0x08) ? TILE_FLAME_A : TILE_FLAME_B;
@@ -337,7 +156,7 @@ void update_title_screen(void) {
     stage_num = 1;
     score = 0;
     soul_charge = 0;
-    if (num_players) { init_vs_screen(); game_state = STATE_VS; } else { game_state = STATE_CREDITS; }
+    game_state = STATE_CREDITS;
   }
 }
 
@@ -366,7 +185,7 @@ void init_credits_screen(void) {
   vram_write("YOU'RE MY PRESENT THIS YEAR", 28);
 
   state_timer = 720; // Auto-advance after 12 seconds (180 frames at 60Hz)
-  if (num_players) { init_vs_screen(); game_state = STATE_VS; } else { game_state = STATE_CREDITS; }
+  game_state = STATE_CREDITS;
   ppu_on_all();
 }
 
