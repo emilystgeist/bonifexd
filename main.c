@@ -1,5 +1,13 @@
 #include "neslib.h"
 #include <stdint.h>
+
+uint16_t rng_state = 0xACE1;
+uint8_t my_rand8(void) {
+  uint8_t bit = ((rng_state >> 0) ^ (rng_state >> 2) ^ (rng_state >> 3) ^ (rng_state >> 5)) & 1;
+  rng_state = (rng_state >> 1) | (bit << 15);
+  return (uint8_t)rng_state;
+}
+void my_srand(uint16_t s) { rng_state = s ? s : 0xACE1; }
 uint16_t rng_state = 0xACE1;
 uint8_t my_rand8(void) {
   uint8_t bit = ((rng_state >> 0) ^ (rng_state >> 2) ^ (rng_state >> 3) ^ (rng_state >> 5)) & 1;
