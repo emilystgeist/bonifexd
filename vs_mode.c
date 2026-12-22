@@ -180,17 +180,14 @@ void init_vs_screen(void) {
     for (x = 0; x < 32; ++x) vram_put(((x + y) & 1) ? 0x01 : 0x02);
   }
   for (p = 0; p < 2; ++p) {
-    for (y = 0; y < 23; ++y) {
-      vram_adr(NTADR_A(vp[p].orig_x - 1, y));
-      for (x = 0; x < 10; ++x) vram_put(0x00);
-    }
+    uint8_t ox = vp[p].orig_x - 1;
+    for (y = 0; y < 23; ++y) { vram_adr(NTADR_A(ox, y)); vram_fill(0x00, 10); }
     for (y = 0; y < VS_H; ++y) {
-      vram_adr(NTADR_A(vp[p].orig_x - 1, VS_Y + y)); vram_put(0x03);
-      vram_adr(NTADR_A(vp[p].orig_x + 8, VS_Y + y)); vram_put(0x03);
+      vram_adr(NTADR_A(ox, VS_Y + y)); vram_put(0x03);
+      vram_adr(NTADR_A(ox + 9, VS_Y + y)); vram_put(0x03);
     }
-    vram_adr(NTADR_A(vp[p].orig_x - 1, VS_Y + VS_H));
-    for (x = 0; x < 10; ++x) vram_put(0x03);
-    for (y = 0; y < VS_H; ++y) for (x = 0; x < VS_W; ++x) if (V_BRD(p)[y * VS_W + x]) V_DRT(p)[y * VS_W + x] = 1;
+    vram_adr(NTADR_A(ox, VS_Y + VS_H)); vram_fill(0x03, 10);
+    for (i = 0; i < 128; ++i) if (V_BRD(p)[i]) V_DRT(p)[i] = 1;
   }
   for (y = 6; y <= 18; ++y) { vram_adr(NTADR_A(13, y)); for (x = 0; x < 6; ++x) vram_put(0x00); }
   vram_adr(NTADR_A(14, 7));  vram_write("1P  2P", 6);
