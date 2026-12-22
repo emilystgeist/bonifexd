@@ -1,7 +1,6 @@
 #include "neslib.h"
 #include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
+uint8_t my_rand8(void);
 
 #define VS_W 8
 #define VS_H 16
@@ -62,23 +61,7 @@ uint8_t vs_cell_tile(uint8_t c) {
   return 0x08;
 }
 
-uint8_t vs_quad_col(uint8_t ntx, uint8_t nty) {
-  uint8_t bx = (ntx & ~1), by = (nty & ~1) - VS_Y, dx, dy, gx, gy, c, p;
-  for (p = 0; p < 2; ++p) {
-    if (bx >= vp[p].orig_x && bx < vp[p].orig_x + VS_W) {
-      for (dy = 0; dy < 2; ++dy) {
-        for (dx = 0; dx < 2; ++dx) {
-          gx = (bx - vp[p].orig_x) + dx; gy = by + dy;
-          if (gx < VS_W && gy < VS_H) {
-            c = V_BRD(p)[gy * VS_W + gx] & COLOR_MASK;
-            if (c) return c;
-          }
-        }
-      }
-    }
-  }
-  return 0;
-}
+
 
 uint8_t vs_flush_dirty(void) {
   uint8_t p, i, gx, gy, ntx, nty, ai, sh, sent = 0;
@@ -90,7 +73,7 @@ uint8_t vs_flush_dirty(void) {
         gx = i & 7; gy = i >> 3;
         ntx = vp[p].orig_x + gx; nty = VS_Y + gy;
         ai = ((nty >> 2) << 3) + (ntx >> 2); sh = ((nty & 2) << 1) + (ntx & 2);
-        vs_attr[ai] = (vs_attr[ai] & ~(0x03 << sh)) | (vs_quad_col(ntx, nty) << sh);
+        vs_attr[ai] = (vs_attr[ai] & ~(0x03 << sh)) | ((V_BRD(p)[i] & 3) << sh);
         vram_buf_put(NTADR_A(ntx, nty), vs_cell_tile(V_BRD(p)[i]));
         vram_buf_put(0x23C0 + ai, vs_attr[ai]);
         sent++;
@@ -119,15 +102,15 @@ void vs_hud_update(void) {
 
 void vs_send_garbage(uint8_t target, uint8_t count) {
   uint8_t k, col, gx;
-  while (count--) { gx = rand8() & 7; if (!V_BRD(target)[gx]) { V_BRD(target)[gx] = TYPE_SINGLE | ((rand8() % 3) + 1); V_DRT(target)[gx] = 1; } }
+  while (count--) { gx = my_rand8() & 7; if (!V_BRD(target)[gx]) { V_BRD(target)[gx] = TYPE_SINGLE | ((my_rand8() % 3) + 1); V_DRT(target)[gx] = 1; } }
 }
 
 void vs_spawn_cap(uint8_t p) {
   vp[p].cx = 3; vp[p].cy = 0; vp[p].rot = 0;
   vp[p].c1 = vp[p].nc1; vp[p].c2 = vp[p].nc2;
   if (vp[p].soul >= 4) { vp[p].nc1 = COLOR_FLAME; vp[p].soul = 0; }
-  else vp[p].nc1 = (rand8() % 3) + 1;
-  vp[p].nc2 = (rand8() % 3) + 1;
+  else vp[p].nc1 = (my_rand8() % 3) + 1;
+  vp[p].nc2 = (my_rand8() % 3) + 1;
   vp[p].drop_t = 0; vp[p].phase = VS_FALLING; vp[p].combo = 1;
   if (!vs_can_place(p, vp[p].cx, vp[p].cy, 0)) {
     vs_winner = (p ^ 1) + 1;
@@ -180,14 +163,14 @@ void init_vs_screen(void) {
     for (i = 0; i < VS_W * VS_H; ++i) { V_BRD(p)[i] = CELL_EMPTY; V_DRT(p)[i] = 0; }
     vp[p].viruses = 0; vp[p].soul = 0; placed = 0; tries = 0;
     while (placed < 8 && tries < 200) {
-      tries++; gx = rand8() & 7; gy = 7 + (rand8() % 9); idx = gy * VS_W + gx;
+      tries++; gx = my_rand8() & 7; gy = 7 + (my_rand8() % 9); idx = gy * VS_W + gx;
       if (V_BRD(p)[idx] != CELL_EMPTY) continue;
-      col = (rand8() % 3) + 1;
+      col = (my_rand8() % 3) + 1;
       if (gx >= 2 && (V_BRD(p)[idx - 1] & COLOR_MASK) == col && (V_BRD(p)[idx - 2] & COLOR_MASK) == col) continue;
       if (gy <= 13 && (V_BRD(p)[idx + 8] & COLOR_MASK) == col && (V_BRD(p)[idx + 16] & COLOR_MASK) == col) continue;
       V_BRD(p)[idx] = TYPE_VIRUS | col; placed++; vp[p].viruses++;
     }
-    vp[p].nc1 = (rand8() % 3) + 1; vp[p].nc2 = (rand8() % 3) + 1;
+    vp[p].nc1 = (my_rand8() % 3) + 1; vp[p].nc2 = (my_rand8() % 3) + 1;
   }
 
   ppu_off(); oam_clear();
@@ -232,7 +215,7 @@ void vs_lock_cap(uint8_t p) {
 
   if (vp[p].c1 == COLOR_FLAME) {
     uint8_t m = vs_find_matches(p), k;
-    if (!m) memset(V_CLR(p), 0, 128);
+    if (!m) { uint8_t z; for (z = 0; z < 128; ++z) V_CLR(p)[z] = 0; }
     V_CLR(p)[i1] = 1;
     if (vp[p].cx > 0) V_CLR(p)[i1 - 1] = 1;
     if (vp[p].cx < 7) V_CLR(p)[i1 + 1] = 1;
