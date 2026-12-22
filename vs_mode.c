@@ -139,37 +139,32 @@ void vs_spawn_cap(uint8_t p) {
 #define vs_find_matches vs_shared_match
 
 void vs_exec_clear(uint8_t p) {
-  uint8_t i, t;
-  for (i = 0; i < VS_W * VS_H; ++i) {
-    if (V_CLR(p)[i]) {
-      t = V_BRD(p)[i] & TYPE_MASK;
-      if (t == TYPE_VIRUS) { if (vp[p].viruses > 0) vp[p].viruses--; if (vp[p].soul < 4) vp[p].soul++; }
-      if (t == TYPE_PILL_L && (i & 7) < 7 && !V_CLR(p)[i + 1]) V_BRD(p)[i + 1] = TYPE_SINGLE | (V_BRD(p)[i + 1] & COLOR_MASK);
-      else if (t == TYPE_PILL_R && (i & 7) > 0 && !V_CLR(p)[i - 1]) V_BRD(p)[i - 1] = TYPE_SINGLE | (V_BRD(p)[i - 1] & COLOR_MASK);
-      else if (t == TYPE_PILL_T && i < 120 && !V_CLR(p)[i + 8]) V_BRD(p)[i + 8] = TYPE_SINGLE | (V_BRD(p)[i + 8] & COLOR_MASK);
-      else if (t == TYPE_PILL_B && i >= 8 && !V_CLR(p)[i - 8]) V_BRD(p)[i - 8] = TYPE_SINGLE | (V_BRD(p)[i - 8] & COLOR_MASK);
-      V_BRD(p)[i] = CELL_EMPTY; V_DRT(p)[i] = 1;
+  uint8_t i, t, *b = V_BRD(p), *c = V_CLR(p), *d = V_DRT(p);
+  for (i = 0; i < 128; ++i) {
+    if (c[i]) {
+      t = b[i] & TYPE_MASK;
+      if (t == TYPE_VIRUS) { if (vp[p].viruses) vp[p].viruses--; if (vp[p].soul < 4) vp[p].soul++; }
+      if (t == TYPE_PILL_L && (i & 7) < 7 && !c[i + 1]) b[i + 1] = TYPE_SINGLE | (b[i + 1] & 3);
+      else if (t == TYPE_PILL_R && (i & 7) > 0 && !c[i - 1]) b[i - 1] = TYPE_SINGLE | (b[i - 1] & 3);
+      else if (t == TYPE_PILL_T && i < 120 && !c[i + 8]) b[i + 8] = TYPE_SINGLE | (b[i + 8] & 3);
+      else if (t == TYPE_PILL_B && i >= 8 && !c[i - 8]) b[i - 8] = TYPE_SINGLE | (b[i - 8] & 3);
+      b[i] = 0; d[i] = 1;
     }
   }
 }
 
 uint8_t vs_cascade(uint8_t p) {
-  int8_t y, x; uint8_t idx, t, moved = 0;
-  for (y = VS_H - 2; y >= 0; --y) {
-    for (x = 0; x < VS_W; ++x) {
-      idx = y * VS_W + x; t = V_BRD(p)[idx] & TYPE_MASK;
-      if (V_BRD(p)[idx] == CELL_EMPTY || t == TYPE_VIRUS) continue;
-      if (t == TYPE_PILL_L) {
-        if (x < 7 && V_BRD(p)[idx + 8] == CELL_EMPTY && V_BRD(p)[idx + 9] == CELL_EMPTY) {
-          V_BRD(p)[idx + 8] = V_BRD(p)[idx]; V_BRD(p)[idx + 9] = V_BRD(p)[idx + 1];
-          V_BRD(p)[idx] = V_BRD(p)[idx + 1] = CELL_EMPTY;
-          V_DRT(p)[idx] = V_DRT(p)[idx + 1] = V_DRT(p)[idx + 8] = V_DRT(p)[idx + 9] = 1;
-          moved = 1;
-        }
-      } else if (t != TYPE_PILL_R && V_BRD(p)[idx + 8] == CELL_EMPTY) {
-        V_BRD(p)[idx + 8] = V_BRD(p)[idx]; V_BRD(p)[idx] = CELL_EMPTY;
-        V_DRT(p)[idx] = V_DRT(p)[idx + 8] = 1; moved = 1;
+  int8_t i; uint8_t t, moved = 0, *b = V_BRD(p), *d = V_DRT(p);
+  for (i = 119; i >= 0; --i) {
+    t = b[i] & TYPE_MASK;
+    if (!b[i] || t == TYPE_VIRUS || t == TYPE_PILL_R) continue;
+    if (t == TYPE_PILL_L) {
+      if ((i & 7) < 7 && !b[i + 8] && !b[i + 9]) {
+        b[i + 8] = b[i]; b[i + 9] = b[i + 1]; b[i] = b[i + 1] = 0;
+        d[i] = d[i + 1] = d[i + 8] = d[i + 9] = 1; moved = 1;
       }
+    } else if (!b[i + 8]) {
+      b[i + 8] = b[i]; b[i] = 0; d[i] = d[i + 8] = 1; moved = 1;
     }
   }
   return moved;
