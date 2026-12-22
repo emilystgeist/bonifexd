@@ -63,9 +63,9 @@ uint16_t score;
 uint16_t hi_score = 500;
 uint8_t pad_curr, pad_prev, pad_trig;
 
-uint8_t board[BOARD_W * BOARD_H];
-uint8_t clear_mask[BOARD_W * BOARD_H];
-uint8_t dirty_mask[BOARD_W * BOARD_H];
+uint8_t board[256];
+uint8_t clear_mask[256];
+uint8_t dirty_mask[256];
 uint8_t attr_shadow[64];
 uint8_t vram_buf[64];
 uint8_t vram_idx;

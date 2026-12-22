@@ -31,10 +31,14 @@ void play_sfx(uint8_t id);
 void select_song(uint8_t id);
 uint8_t get_song(void);
 
+extern uint8_t board[256];
+extern uint8_t clear_mask[256];
+extern uint8_t dirty_mask[256];
+#define V_BRD(p) (board + ((p) << 7))
+#define V_CLR(p) (clear_mask + ((p) << 7))
+#define V_DRT(p) (dirty_mask + ((p) << 7))
+
 struct VsPlayer {
-  uint8_t board[VS_W * VS_H];
-  uint8_t clear_m[VS_W * VS_H];
-  uint8_t dirty_m[VS_W * VS_H];
   uint8_t orig_x, pad_c, pad_p, pad_t, das_t;
   uint8_t phase, timer, viruses, soul, combo, wins;
   uint8_t cx, cy, c1, c2, rot, drop_t, nc1, nc2;
@@ -63,7 +67,7 @@ uint8_t vs_quad_col(uint8_t ntx, uint8_t nty) {
         for (dx = 0; dx < 2; ++dx) {
           gx = (bx - vp[p].orig_x) + dx; gy = by + dy;
           if (gx < VS_W && gy < VS_H) {
-            c = vp[p].board[gy * VS_W + gx] & COLOR_MASK;
+            c = V_BRD(p)[gy * VS_W + gx] & COLOR_MASK;
             if (c) return c;
           }
         }
@@ -74,7 +78,7 @@ uint8_t vs_quad_col(uint8_t ntx, uint8_t nty) {
 }
 
 void vs_write_now(uint8_t p, uint8_t gx, uint8_t gy) {
-  uint8_t c = vp[p].board[gy * VS_W + gx];
+  uint8_t c = V_BRD(p)[gy * VS_W + gx];
   uint8_t ntx = vp[p].orig_x + gx, nty = VS_Y + gy;
   uint8_t ai = ((nty >> 2) << 3) + (ntx >> 2), sh = ((nty & 2) << 1) + (ntx & 2);
   vs_attr[ai] = (vs_attr[ai] & ~(0x03 << sh)) | (vs_quad_col(ntx, nty) << sh);
@@ -86,14 +90,14 @@ uint8_t vs_flush_dirty(void) {
   uint8_t p, i, gx, gy, ntx, nty, ai, sh, sent = 0;
   for (p = 0; p < 2; ++p) {
     for (i = 0; i < VS_W * VS_H; ++i) {
-      if (vp[p].dirty_m[i]) {
+      if (V_DRT(p)[i]) {
         if (sent >= 6) return 1;
-        vp[p].dirty_m[i] = 0;
+        V_DRT(p)[i] = 0;
         gx = i & 7; gy = i >> 3;
         ntx = vp[p].orig_x + gx; nty = VS_Y + gy;
         ai = ((nty >> 2) << 3) + (ntx >> 2); sh = ((nty & 2) << 1) + (ntx & 2);
         vs_attr[ai] = (vs_attr[ai] & ~(0x03 << sh)) | (vs_quad_col(ntx, nty) << sh);
-        vram_buf_put(NTADR_A(ntx, nty), vs_cell_tile(vp[p].board[i]));
+        vram_buf_put(NTADR_A(ntx, nty), vs_cell_tile(V_BRD(p)[i]));
         vram_buf_put(0x23C0 + ai, vs_attr[ai]);
         sent++;
       }
@@ -111,7 +115,7 @@ void vs_offset(uint8_t rot, int8_t *dx, int8_t *dy) {
 uint8_t vs_free(uint8_t p, int8_t gx, int8_t gy) {
   if (gx < 0 || gx >= VS_W || gy >= VS_H) return 0;
   if (gy < 0) return 1;
-  return vp[p].board[gy * VS_W + gx] == CELL_EMPTY;
+  return V_BRD(p)[gy * VS_W + gx] == CELL_EMPTY;
 }
 
 uint8_t vs_can_place(uint8_t p, int8_t nx, int8_t ny, uint8_t r) {
@@ -130,10 +134,10 @@ void vs_send_garbage(uint8_t target, uint8_t count) {
   uint8_t k, col, gx;
   for (k = 0; k < count; ++k) {
     gx = rand8() & 7;
-    if (vp[target].board[gx] == CELL_EMPTY) {
+    if (V_BRD(target)[gx] == CELL_EMPTY) {
       col = (rand8() % 3) + 1;
-      vp[target].board[gx] = TYPE_SINGLE | col;
-      vp[target].dirty_m[gx] = 1;
+      V_BRD(target)[gx] = TYPE_SINGLE | col;
+      V_DRT(target)[gx] = 1;
     }
   }
 }
@@ -154,21 +158,21 @@ void vs_spawn_cap(uint8_t p) {
 
 uint8_t vs_find_matches(uint8_t p) {
   uint8_t x, y, i, col, run, found = 0;
-  for (i = 0; i < VS_W * VS_H; ++i) vp[p].clear_m[i] = 0;
+  for (i = 0; i < VS_W * VS_H; ++i) V_CLR(p)[i] = 0;
   for (y = 0; y < VS_H; ++y) {
     run = 1;
     for (x = 1; x <= VS_W; ++x) {
-      col = (x < VS_W) ? (vp[p].board[y * VS_W + x] & COLOR_MASK) : 0;
-      if (col != 0 && col == (vp[p].board[y * VS_W + x - 1] & COLOR_MASK)) run++;
-      else { if (run >= 4) { for (i = x - run; i < x; ++i) vp[p].clear_m[y * VS_W + i] = 1; found = 1; } run = 1; }
+      col = (x < VS_W) ? (V_BRD(p)[y * VS_W + x] & COLOR_MASK) : 0;
+      if (col != 0 && col == (V_BRD(p)[y * VS_W + x - 1] & COLOR_MASK)) run++;
+      else { if (run >= 4) { for (i = x - run; i < x; ++i) V_CLR(p)[y * VS_W + i] = 1; found = 1; } run = 1; }
     }
   }
   for (x = 0; x < VS_W; ++x) {
     run = 1;
     for (y = 1; y <= VS_H; ++y) {
-      col = (y < VS_H) ? (vp[p].board[y * VS_W + x] & COLOR_MASK) : 0;
-      if (col != 0 && col == (vp[p].board[(y - 1) * VS_W + x] & COLOR_MASK)) run++;
-      else { if (run >= 4) { for (i = y - run; i < y; ++i) vp[p].clear_m[i * VS_W + x] = 1; found = 1; } run = 1; }
+      col = (y < VS_H) ? (V_BRD(p)[y * VS_W + x] & COLOR_MASK) : 0;
+      if (col != 0 && col == (V_BRD(p)[(y - 1) * VS_W + x] & COLOR_MASK)) run++;
+      else { if (run >= 4) { for (i = y - run; i < y; ++i) V_CLR(p)[i * VS_W + x] = 1; found = 1; } run = 1; }
     }
   }
   return found;
@@ -177,14 +181,14 @@ uint8_t vs_find_matches(uint8_t p) {
 void vs_exec_clear(uint8_t p) {
   uint8_t i, t;
   for (i = 0; i < VS_W * VS_H; ++i) {
-    if (vp[p].clear_m[i]) {
-      t = vp[p].board[i] & TYPE_MASK;
+    if (V_CLR(p)[i]) {
+      t = V_BRD(p)[i] & TYPE_MASK;
       if (t == TYPE_VIRUS) { if (vp[p].viruses > 0) vp[p].viruses--; if (vp[p].soul < 4) vp[p].soul++; }
-      if (t == TYPE_PILL_L && (i & 7) < 7 && !vp[p].clear_m[i + 1]) vp[p].board[i + 1] = TYPE_SINGLE | (vp[p].board[i + 1] & COLOR_MASK);
-      else if (t == TYPE_PILL_R && (i & 7) > 0 && !vp[p].clear_m[i - 1]) vp[p].board[i - 1] = TYPE_SINGLE | (vp[p].board[i - 1] & COLOR_MASK);
-      else if (t == TYPE_PILL_T && i < 120 && !vp[p].clear_m[i + 8]) vp[p].board[i + 8] = TYPE_SINGLE | (vp[p].board[i + 8] & COLOR_MASK);
-      else if (t == TYPE_PILL_B && i >= 8 && !vp[p].clear_m[i - 8]) vp[p].board[i - 8] = TYPE_SINGLE | (vp[p].board[i - 8] & COLOR_MASK);
-      vp[p].board[i] = CELL_EMPTY; vp[p].dirty_m[i] = 1;
+      if (t == TYPE_PILL_L && (i & 7) < 7 && !V_CLR(p)[i + 1]) V_BRD(p)[i + 1] = TYPE_SINGLE | (V_BRD(p)[i + 1] & COLOR_MASK);
+      else if (t == TYPE_PILL_R && (i & 7) > 0 && !V_CLR(p)[i - 1]) V_BRD(p)[i - 1] = TYPE_SINGLE | (V_BRD(p)[i - 1] & COLOR_MASK);
+      else if (t == TYPE_PILL_T && i < 120 && !V_CLR(p)[i + 8]) V_BRD(p)[i + 8] = TYPE_SINGLE | (V_BRD(p)[i + 8] & COLOR_MASK);
+      else if (t == TYPE_PILL_B && i >= 8 && !V_CLR(p)[i - 8]) V_BRD(p)[i - 8] = TYPE_SINGLE | (V_BRD(p)[i - 8] & COLOR_MASK);
+      V_BRD(p)[i] = CELL_EMPTY; V_DRT(p)[i] = 1;
     }
   }
 }
@@ -193,18 +197,18 @@ uint8_t vs_cascade(uint8_t p) {
   int8_t y, x; uint8_t idx, t, moved = 0;
   for (y = VS_H - 2; y >= 0; --y) {
     for (x = 0; x < VS_W; ++x) {
-      idx = y * VS_W + x; t = vp[p].board[idx] & TYPE_MASK;
-      if (vp[p].board[idx] == CELL_EMPTY || t == TYPE_VIRUS) continue;
+      idx = y * VS_W + x; t = V_BRD(p)[idx] & TYPE_MASK;
+      if (V_BRD(p)[idx] == CELL_EMPTY || t == TYPE_VIRUS) continue;
       if (t == TYPE_PILL_L) {
-        if (x < 7 && vp[p].board[idx + 8] == CELL_EMPTY && vp[p].board[idx + 9] == CELL_EMPTY) {
-          vp[p].board[idx + 8] = vp[p].board[idx]; vp[p].board[idx + 9] = vp[p].board[idx + 1];
-          vp[p].board[idx] = vp[p].board[idx + 1] = CELL_EMPTY;
-          vp[p].dirty_m[idx] = vp[p].dirty_m[idx + 1] = vp[p].dirty_m[idx + 8] = vp[p].dirty_m[idx + 9] = 1;
+        if (x < 7 && V_BRD(p)[idx + 8] == CELL_EMPTY && V_BRD(p)[idx + 9] == CELL_EMPTY) {
+          V_BRD(p)[idx + 8] = V_BRD(p)[idx]; V_BRD(p)[idx + 9] = V_BRD(p)[idx + 1];
+          V_BRD(p)[idx] = V_BRD(p)[idx + 1] = CELL_EMPTY;
+          V_DRT(p)[idx] = V_DRT(p)[idx + 1] = V_DRT(p)[idx + 8] = V_DRT(p)[idx + 9] = 1;
           moved = 1;
         }
-      } else if (t != TYPE_PILL_R && vp[p].board[idx + 8] == CELL_EMPTY) {
-        vp[p].board[idx + 8] = vp[p].board[idx]; vp[p].board[idx] = CELL_EMPTY;
-        vp[p].dirty_m[idx] = vp[p].dirty_m[idx + 8] = 1; moved = 1;
+      } else if (t != TYPE_PILL_R && V_BRD(p)[idx + 8] == CELL_EMPTY) {
+        V_BRD(p)[idx + 8] = V_BRD(p)[idx]; V_BRD(p)[idx] = CELL_EMPTY;
+        V_DRT(p)[idx] = V_DRT(p)[idx + 8] = 1; moved = 1;
       }
     }
   }
@@ -218,15 +222,15 @@ void init_vs_screen(void) {
   for (i = 0; i < 64; ++i) vs_attr[i] = 0x00;
 
   for (p = 0; p < 2; ++p) {
-    for (i = 0; i < VS_W * VS_H; ++i) { vp[p].board[i] = CELL_EMPTY; vp[p].dirty_m[i] = 0; }
+    for (i = 0; i < VS_W * VS_H; ++i) { V_BRD(p)[i] = CELL_EMPTY; V_DRT(p)[i] = 0; }
     vp[p].viruses = 0; vp[p].soul = 0; placed = 0; tries = 0;
     while (placed < 8 && tries < 200) {
       tries++; gx = rand8() & 7; gy = 7 + (rand8() % 9); idx = gy * VS_W + gx;
-      if (vp[p].board[idx] != CELL_EMPTY) continue;
+      if (V_BRD(p)[idx] != CELL_EMPTY) continue;
       col = (rand8() % 3) + 1;
-      if (gx >= 2 && (vp[p].board[idx - 1] & COLOR_MASK) == col && (vp[p].board[idx - 2] & COLOR_MASK) == col) continue;
-      if (gy <= 13 && (vp[p].board[idx + 8] & COLOR_MASK) == col && (vp[p].board[idx + 16] & COLOR_MASK) == col) continue;
-      vp[p].board[idx] = TYPE_VIRUS | col; placed++; vp[p].viruses++;
+      if (gx >= 2 && (V_BRD(p)[idx - 1] & COLOR_MASK) == col && (V_BRD(p)[idx - 2] & COLOR_MASK) == col) continue;
+      if (gy <= 13 && (V_BRD(p)[idx + 8] & COLOR_MASK) == col && (V_BRD(p)[idx + 16] & COLOR_MASK) == col) continue;
+      V_BRD(p)[idx] = TYPE_VIRUS | col; placed++; vp[p].viruses++;
     }
     vp[p].nc1 = (rand8() % 3) + 1; vp[p].nc2 = (rand8() % 3) + 1;
   }
@@ -248,7 +252,7 @@ void init_vs_screen(void) {
     }
     vram_adr(NTADR_A(vp[p].orig_x - 1, VS_Y + VS_H));
     for (x = 0; x < 10; ++x) vram_put(0x03);
-    for (y = 0; y < VS_H; ++y) for (x = 0; x < VS_W; ++x) if (vp[p].board[y * VS_W + x]) vs_write_now(p, x, y);
+    for (y = 0; y < VS_H; ++y) for (x = 0; x < VS_W; ++x) if (V_BRD(p)[y * VS_W + x]) vs_write_now(p, x, y);
   }
   for (y = 6; y <= 18; ++y) { vram_adr(NTADR_A(13, y)); for (x = 0; x < 6; ++x) vram_put(0x00); }
   vram_adr(NTADR_A(14, 7));  vram_write("1P  2P", 6);
@@ -265,20 +269,20 @@ void vs_lock_cap(uint8_t p) {
   int8_t dx, dy; uint8_t i1, i2;
   vs_offset(vp[p].rot, &dx, &dy);
   i1 = vp[p].cy * VS_W + vp[p].cx; i2 = (vp[p].cy + dy) * VS_W + (vp[p].cx + dx);
-  if (vp[p].rot == 0)      { vp[p].board[i1] = TYPE_PILL_L | vp[p].c1; vp[p].board[i2] = TYPE_PILL_R | vp[p].c2; }
-  else if (vp[p].rot == 2) { vp[p].board[i1] = TYPE_PILL_R | vp[p].c1; vp[p].board[i2] = TYPE_PILL_L | vp[p].c2; }
-  else if (vp[p].rot == 1) { vp[p].board[i1] = TYPE_PILL_B | vp[p].c1; if ((int8_t)vp[p].cy - 1 >= 0) vp[p].board[i2] = TYPE_PILL_T | vp[p].c2; }
-  else                     { vp[p].board[i1] = TYPE_PILL_T | vp[p].c1; vp[p].board[i2] = TYPE_PILL_B | vp[p].c2; }
-  vp[p].dirty_m[i1] = 1; if ((int8_t)vp[p].cy + dy >= 0) vp[p].dirty_m[i2] = 1;
+  if (vp[p].rot == 0)      { V_BRD(p)[i1] = TYPE_PILL_L | vp[p].c1; V_BRD(p)[i2] = TYPE_PILL_R | vp[p].c2; }
+  else if (vp[p].rot == 2) { V_BRD(p)[i1] = TYPE_PILL_R | vp[p].c1; V_BRD(p)[i2] = TYPE_PILL_L | vp[p].c2; }
+  else if (vp[p].rot == 1) { V_BRD(p)[i1] = TYPE_PILL_B | vp[p].c1; if ((int8_t)vp[p].cy - 1 >= 0) V_BRD(p)[i2] = TYPE_PILL_T | vp[p].c2; }
+  else                     { V_BRD(p)[i1] = TYPE_PILL_T | vp[p].c1; V_BRD(p)[i2] = TYPE_PILL_B | vp[p].c2; }
+  V_DRT(p)[i1] = 1; if ((int8_t)vp[p].cy + dy >= 0) V_DRT(p)[i2] = 1;
 
   if (vp[p].c1 == COLOR_FLAME) {
     uint8_t m = vs_find_matches(p), k;
-    if (!m) for (k = 0; k < VS_W * VS_H; ++k) vp[p].clear_m[k] = 0;
-    vp[p].clear_m[i1] = 1;
-    if (vp[p].cx > 0) vp[p].clear_m[i1 - 1] = 1;
-    if (vp[p].cx < 7) vp[p].clear_m[i1 + 1] = 1;
-    if (vp[p].cy > 0) vp[p].clear_m[i1 - 8] = 1;
-    if (vp[p].cy < 15) vp[p].clear_m[i1 + 8] = 1;
+    if (!m) for (k = 0; k < VS_W * VS_H; ++k) V_CLR(p)[k] = 0;
+    V_CLR(p)[i1] = 1;
+    if (vp[p].cx > 0) V_CLR(p)[i1 - 1] = 1;
+    if (vp[p].cx < 7) V_CLR(p)[i1 + 1] = 1;
+    if (vp[p].cy > 0) V_CLR(p)[i1 - 8] = 1;
+    if (vp[p].cy < 15) V_CLR(p)[i1 + 8] = 1;
     play_sfx(3); vp[p].phase = VS_CLEAR; vp[p].timer = 12;
   } else if (vs_find_matches(p)) {
     play_sfx(3); vp[p].phase = VS_CLEAR; vp[p].timer = 12;
